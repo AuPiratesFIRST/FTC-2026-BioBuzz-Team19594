@@ -9,13 +9,13 @@
             <goBILDA5202SeriesMotor name="turret" port="3"/>
             <RevColorSensorv3 name="topSensor" port="2"/>
             <RevColorSensorv3 name="entrySensor" port="3"/>
-            <OctoQuad name="OctoQuad" port="0" bus="3"/>
+            <OctoQuadFTC name="OctoQuad" port="0" bus="1"/>
         </LynxModule>
         <LynxModule name="Expansion Hub 2" port="2">
-            <goBILDA5202SeriesMotor name="frontRight" port="0"/>
+            <goBILDA5202SeriesMotor name="frontRight" port="3"/>
             <goBILDA5202SeriesMotor name="frontLeft" port="1"/>
             <goBILDA5202SeriesMotor name="backRight" port="2"/>
-            <goBILDA5202SeriesMotor name="backLeft" port="3"/>
+            <goBILDA5202SeriesMotor name="backLeft" port="0"/>
             <Servo name="hoodServo" port="4"/>
             <Servo name="corbicula" port="5"/>
         </LynxModule>

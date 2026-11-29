@@ -34,6 +34,8 @@ public class AutoIntakeCommand implements Command {
 
     @Override
     public void execute() {
+        if (vision == null || drive == null || drive.getFollower() == null) return;
+
         // Guard: Don't build a new path if we are already following one
         if (drive.getFollower().isBusy()) return;
 

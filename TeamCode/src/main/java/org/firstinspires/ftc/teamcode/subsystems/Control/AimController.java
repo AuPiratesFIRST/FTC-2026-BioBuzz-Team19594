@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.teamcode.subsystems.DriveSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.vision.AprilTagNavigator;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
@@ -29,7 +29,7 @@ public class AimController {
 
     // === DEPENDENCIES ===
     private final AprilTagNavigator aprilTag;
-    private final DriveSubsystem drive;
+    private final Drivetrain drive;
     private final Telemetry telemetry;
 
     // === ALLIANCE & GOAL CONSTANTS ===
@@ -94,7 +94,7 @@ public class AimController {
     }
 
     // === CONSTRUCTOR ===
-    public AimController(AprilTagNavigator aprilTag, DriveSubsystem drive, Telemetry telemetry) {
+    public AimController(AprilTagNavigator aprilTag, Drivetrain drive, Telemetry telemetry) {
         this.aprilTag = aprilTag;
         this.drive = drive;
         this.telemetry = telemetry;
