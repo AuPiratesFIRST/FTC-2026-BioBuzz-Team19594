@@ -56,4 +56,22 @@ public abstract class RobotOpMode extends OpMode {
         robot.telemetry.addData("Loop Rate", "%.1f ms (%.0f Hz)", loopTimeMs, loopHz);
         robot.telemetry.update();
     }
+
+    @Override
+    public void start() {
+        if (robot != null && robot.drivetrain != null && robot.drivetrain.follower != null) {
+            if (org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose != null) {
+                robot.drivetrain.follower.setPose(org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose);
+                robot.drivetrain.follower.update();
+            }
+        }
+    }
+
+    @Override
+    public void stop() {
+        if (robot != null && robot.drivetrain != null && robot.drivetrain.follower != null) {
+            org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose = robot.drivetrain.follower.pose();
+            org.firstinspires.ftc.teamcode.subsystems.Drivetrain.localize(robot.drivetrain.follower.pose());
+        }
+    }
 }

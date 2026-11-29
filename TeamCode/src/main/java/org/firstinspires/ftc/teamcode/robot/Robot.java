@@ -8,7 +8,6 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.Blocker;
 import org.firstinspires.ftc.teamcode.subsystems.Corbicula;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
-import org.firstinspires.ftc.teamcode.subsystems.Drive.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.VisionSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.intake.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.shooter.FlywheelShooter;
@@ -28,7 +27,6 @@ public class Robot implements NextRobot {
     public HardwareMap hardwareMap;
     public Telemetry telemetry;
     public Drivetrain drivetrain;
-    public DriveSubsystem driveSubsystem;
     public VisionSubsystem vision;
     public Intake intake;
     public Blocker blocker;
@@ -56,8 +54,7 @@ public class Robot implements NextRobot {
         }
 
         this.drivetrain = new Drivetrain(this);
-        this.driveSubsystem = new DriveSubsystem(hardwareMap, telemetry);
-        this.vision = new VisionSubsystem(this, driveSubsystem);
+        this.vision = new VisionSubsystem(this, drivetrain);
         this.intake = new Intake(this);
         this.blocker = new Blocker(this);
         this.corbicula = new Corbicula(this);

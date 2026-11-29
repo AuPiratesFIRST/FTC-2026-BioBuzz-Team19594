@@ -118,12 +118,12 @@ public class Right2TipAuto extends RobotOpMode {
                         instant(() -> {
                             robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
                             robot.turret.setMode(Turret.Mode.AUTO_AIM);
+                            if (robot.blocker != null) robot.blocker.block();
                         }),
-                        waitUntil(() -> robot.flywheel.isReady()),
-                        say("Shooting First Shot"),
-                        robot.intake.on(),
-                        waitMs(300),
-                        robot.intake.off(),
+
+                        // First Shot (Burst Fire once flywheel ready & turret aimed)
+                        say("Aiming First Shot"),
+                        robot.scoring.fireBurstCommand(),
 
                         // Move to corner intake position
                         parallel(
@@ -136,7 +136,7 @@ public class Right2TipAuto extends RobotOpMode {
                         waitMs(500),
                         robot.intake.off(),
 
-                        // Move to second shoot location by flower
+                        // Move to second shoot location
                         parallel(
                                 robot.drivetrain.followPath(toSecondShoot),
                                 sequential(
@@ -146,11 +146,9 @@ public class Right2TipAuto extends RobotOpMode {
                         ),
                         waitUntil(() -> !robot.drivetrain.follower.isBusy()),
 
-                        // Second shoot execution
-                        say("Firing second shoot"),
-                        robot.intake.on(),
-                        waitMs(500),
-                        robot.intake.off(),
+                        // Second Shot Execution (Synchronized Burst)
+                        say("Firing second shoot burst"),
+                        robot.scoring.fireBurstCommand(),
 
                         // SMART VISION CHECK: Is goal down or moving down?
                         say("Checking goal tip status"),
@@ -159,32 +157,32 @@ public class Right2TipAuto extends RobotOpMode {
                         // Adaptive Branch based on Vision Tip Status
                         conditional(
                                 this::isGoalDownOrTipping,
-                                // BRANCH A: Goal is DOWN or MOVING DOWN -> Continue to next side/flower immediately without wasting balls or time
+                                // BRANCH A: Goal is DOWN or MOVING DOWN -> Deploy Corbicula down early & intake flower
                                 sequential(
-                                        say("Goal tipped or falling! Continuing to next target"),
+                                        say("Goal tipped! Deploying corbicula for flower intake"),
+                                        robot.corbicula.downCommand(),
                                         robot.intake.on(),
                                         robot.drivetrain.followPath(intakeFlowerLittleBackup),
                                         robot.drivetrain.followPath(intakeFlowerForward).raceWith(waitMs(1500)),
+                                        robot.corbicula.upCommand(),
                                         robot.drivetrain.followPath(toThirdShoot),
                                         waitUntil(() -> !robot.drivetrain.follower.isBusy()),
-                                        robot.intake.on(),
-                                        waitMs(500),
-                                        robot.intake.off()
+                                        robot.scoring.fireBurstCommand()
                                 ),
-                                // BRANCH B: Goal STILL UP -> Re-attempt pollen collect and shoot more to tip it
+                                // BRANCH B: Goal STILL UP -> Deploy Corbicula, re-attempt flower pollen collect, and shoot extra burst
                                 sequential(
-                                        say("Goal still UP. Shooting more pollen to tip it"),
+                                        say("Goal still UP. Deploying corbicula to shoot more"),
+                                        robot.corbicula.downCommand(),
                                         robot.intake.on(),
                                         robot.drivetrain.followPath(intakeFlowerLittleBackup),
                                         robot.drivetrain.followPath(intakeFlowerForward).raceWith(waitMs(1500)),
                                         robot.drivetrain.followPath(intakeFlowerBigBackup),
                                         robot.drivetrain.followPath(intakeFlowerForward).raceWith(waitMs(1500)),
+                                        robot.corbicula.upCommand(),
                                         robot.drivetrain.followPath(toThirdShoot),
                                         waitUntil(() -> !robot.drivetrain.follower.isBusy()),
-                                        say("Firing extra shot"),
-                                        robot.intake.on(),
-                                        waitMs(500),
-                                        robot.intake.off()
+                                        say("Firing extra burst shot"),
+                                        robot.scoring.fireBurstCommand()
                                 )
                         ),
 

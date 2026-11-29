@@ -7,19 +7,23 @@ import android.util.Size;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.robotcore.external.ClassFactory;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
+import org.firstinspires.ftc.robotcore.external.hardware.camera.CameraName;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.teamcode.robot.Robot;
-import org.firstinspires.ftc.teamcode.subsystems.Drive.DriveSubsystem;
 import org.firstinspires.ftc.teamcode.vision.AprilTagNavigator;
 import org.firstinspires.ftc.teamcode.vision.BioBuzzFieldMappingPipeline;
 import org.firstinspires.ftc.teamcode.vision.OpenCvPipelineAdapter;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+
+import java.util.List;
 
 /**
  * Single VisionPortal owning the webcam. Hosts both AprilTagProcessor
@@ -40,12 +44,16 @@ public class VisionSubsystem {
     private final OpenCvPipelineAdapter bioBuzzAdapter;
     private Mode currentMode;
 
-    public VisionSubsystem(Robot robot, DriveSubsystem driveSubsystem) {
-        this(robot, driveSubsystem, Mode.BIO_BUZZ);
+    public VisionSubsystem(Robot robot) {
+        this(robot, robot != null ? robot.drivetrain : null, Mode.BIO_BUZZ);
     }
 
-    public VisionSubsystem(Robot robot, DriveSubsystem driveSubsystem, Mode startMode) {
-        HardwareMap hwMap = robot.hardwareMap;
+    public VisionSubsystem(Robot robot, Drivetrain drivetrain) {
+        this(robot, drivetrain, Mode.BIO_BUZZ);
+    }
+
+    public VisionSubsystem(Robot robot, Drivetrain drivetrain, Mode startMode) {
+        HardwareMap hwMap = robot != null ? robot.hardwareMap : null;
 
         Position cameraPosition = new Position(DistanceUnit.INCH, 0, CAMERA_Y_OFFSET, CAMERA_HEIGHT, 0);
         YawPitchRollAngles cameraOrientation = new YawPitchRollAngles(AngleUnit.DEGREES, 0, 0, 0, 0);
@@ -63,30 +71,45 @@ public class VisionSubsystem {
                 .build();
         aprilTag.setDecimation(2.0f);
 
-        bioBuzzPipeline = new BioBuzzFieldMappingPipeline(robot.telemetry);
+        bioBuzzPipeline = new BioBuzzFieldMappingPipeline(robot != null ? robot.telemetry : null);
         bioBuzzAdapter = new OpenCvPipelineAdapter(bioBuzzPipeline);
 
-        WebcamName webcam = getWebcam(hwMap);
+        CameraName cameraToUse = getCamera(hwMap);
 
-        visionPortal = new VisionPortal.Builder()
-                .setCamera(webcam)
-                .setCameraResolution(new Size(320, 240)) // matches calibrated intrinsics above
-                .addProcessors(aprilTag, bioBuzzAdapter)
-                .build();
+        VisionPortal portal = null;
+        if (cameraToUse != null) {
+            try {
+                portal = new VisionPortal.Builder()
+                        .setCamera(cameraToUse)
+                        .setCameraResolution(new Size(320, 240))
+                        .addProcessors(aprilTag, bioBuzzAdapter)
+                        .build();
+            } catch (Exception e) {
+                if (robot != null && robot.telemetry != null) {
+                    robot.telemetry.addData("Vision Error", "Failed to build VisionPortal: " + e.getMessage());
+                }
+            }
+        } else {
+            if (robot != null && robot.telemetry != null) {
+                robot.telemetry.addData("Vision Warning", "No webcam or built-in camera found in HardwareMap. Vision disabled.");
+            }
+        }
 
-        // FtcDashboard.getInstance().startCameraStream(visionPortal, 15);
+        this.visionPortal = portal;
 
-        aprilTagNavigator = new AprilTagNavigator(driveSubsystem, aprilTag, visionPortal, robot.telemetry);
+        aprilTagNavigator = new AprilTagNavigator(drivetrain, aprilTag, visionPortal, robot != null ? robot.telemetry : null);
 
         setMode(startMode);
     }
 
     public void setMode(Mode mode) {
-        if (mode == currentMode) return;
+        if (mode == currentMode || visionPortal == null) return;
         boolean wantAprilTag = (mode == Mode.APRIL_TAG);
-        visionPortal.setProcessorEnabled(aprilTag, wantAprilTag);
-        visionPortal.setProcessorEnabled(bioBuzzAdapter, !wantAprilTag);
-        currentMode = mode;
+        try {
+            visionPortal.setProcessorEnabled(aprilTag, wantAprilTag);
+            visionPortal.setProcessorEnabled(bioBuzzAdapter, !wantAprilTag);
+            currentMode = mode;
+        } catch (Exception ignored) {}
     }
 
     public Mode getMode() { return currentMode; }
@@ -95,13 +118,21 @@ public class VisionSubsystem {
     public AprilTagNavigator getAprilTagNavigator() { return aprilTagNavigator; }
 
     public BioBuzzFieldMappingPipeline.PollenTarget getBestTarget() {
-        return bioBuzzPipeline.getPrimaryTarget();
+        return bioBuzzPipeline != null ? bioBuzzPipeline.getPrimaryTarget() : null;
     }
 
-    public double getFps() { return visionPortal.getFps(); }
+    public double getFps() {
+        return visionPortal != null ? visionPortal.getFps() : 0.0;
+    }
 
     /** Closes the shared camera — call once, from Robot teardown, not from AprilTagNavigator. */
-    public void close() { visionPortal.close(); }
+    public void close() {
+        if (visionPortal != null) {
+            try {
+                visionPortal.close();
+            } catch (Exception ignored) {}
+        }
+    }
 
     public Command periodic() {
         return infinite(() -> {
@@ -109,19 +140,34 @@ public class VisionSubsystem {
         });
     }
 
-    private static WebcamName getWebcam(HardwareMap hwMap) {
+    private static CameraName getCamera(HardwareMap hwMap) {
         if (hwMap == null) return null;
+
+        // 1. Search for webcams by common default names
+        String[] possibleNames = {"Webcam 1", "webcam 1", "Webcam", "webcam", "Webcam 2", "webcam 2"};
+        for (String name : possibleNames) {
+            try {
+                WebcamName webcam = hwMap.get(WebcamName.class, name);
+                if (webcam != null) return webcam;
+            } catch (Exception ignored) {}
+        }
+
+        // 2. Search for any configured webcam in HardwareMap
         try {
-            WebcamName webcam = hwMap.get(WebcamName.class, "Webcam 1");
-            if (webcam != null) return webcam;
+            List<WebcamName> webcams = hwMap.getAll(WebcamName.class);
+            if (webcams != null && !webcams.isEmpty()) {
+                return webcams.get(0);
+            }
         } catch (Exception ignored) {}
+
+        // 3. Fallback: check if built-in camera is available on this device (e.g. phone RC)
         try {
-            WebcamName webcam = hwMap.get(WebcamName.class, "webcam");
-            if (webcam != null) return webcam;
+            CameraName builtin = ClassFactory.getInstance().getCameraManager().nameFromCameraDirection(BuiltinCameraDirection.BACK);
+            if (builtin != null) {
+                return builtin;
+            }
         } catch (Exception ignored) {}
-        try {
-            return hwMap.getAll(WebcamName.class).iterator().next();
-        } catch (Exception ignored) {}
+
         return null;
     }
 }
