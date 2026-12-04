@@ -13,7 +13,7 @@ import dev.nextftc.units.Units;
 public class TuningTeleOp extends RobotOpMode {
     public static double flywheelTargetRps = 30;
     public static double upperIntakePower = 0.5;
-    public static double lowerIntakePower = 1.0;
+    public static double lowerIntakePower = 0.5;
     public static double turretDegrees = 0;
     public static boolean autoAim = true;
 

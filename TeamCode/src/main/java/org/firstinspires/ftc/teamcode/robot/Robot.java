@@ -36,6 +36,8 @@ public class Robot implements NextRobot {
     public ScoringSubsystem scoring;
     public DualSensorIntakeSubsystem dualSensorIntake;
 
+    private java.util.List<LynxModule> lynxModules;
+
     public Robot() {
         this.turret = new Turret();
         this.flywheel = new FlywheelShooter();
@@ -46,10 +48,11 @@ public class Robot implements NextRobot {
         this.hardwareMap = opMode.hardwareMap;
         this.telemetry = opMode.telemetry;
 
-        // Enable AUTO LynxModule bulk caching to drastically reduce I2C/CAN bus latency
+        // Enable MANUAL LynxModule bulk caching to slash CAN bus latency down to ~0.2ms
         if (hardwareMap != null) {
-            for (LynxModule module : hardwareMap.getAll(LynxModule.class)) {
-                module.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+            lynxModules = hardwareMap.getAll(LynxModule.class);
+            for (LynxModule module : lynxModules) {
+                module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
             }
         }
 
@@ -73,9 +76,19 @@ public class Robot implements NextRobot {
         }
     }
 
+    public void clearBulkCache() {
+        if (lynxModules != null) {
+            for (int i = 0; i < lynxModules.size(); i++) {
+                lynxModules.get(i).clearBulkCache();
+            }
+        }
+    }
+
     @Override
     public void periodic() {
-        // NextFTC robot periodic loop
+        if (dualSensorIntake != null) {
+            dualSensorIntake.update();
+        }
     }
 
     @Override

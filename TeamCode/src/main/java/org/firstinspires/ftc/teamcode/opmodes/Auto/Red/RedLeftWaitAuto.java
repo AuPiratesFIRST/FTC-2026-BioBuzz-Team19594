@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.Auto;
+package org.firstinspires.ftc.teamcode.opmodes.Auto.Red;
 
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
@@ -8,10 +8,11 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.teamcode.robot.Alliance;
 import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 
-@Autonomous(name = "BioBuzz: Left Wait Auto", group = "Competition")
-public class LeftWaitAuto extends RobotOpMode {
+@Autonomous(name = "BioBuzz: Red Left Wait Auto", group = "Red Auto")
+public class RedLeftWaitAuto extends RobotOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(6.15, 141.5 - 7.28, -90);
@@ -20,6 +21,8 @@ public class LeftWaitAuto extends RobotOpMode {
     @Override
     public void init() {
         super.init();
+        Alliance.color = Alliance.RED;
+
         if (robot.turret != null) {
             robot.turret.setTurretAngle(0);
         }

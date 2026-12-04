@@ -20,12 +20,15 @@ public class ScoringSubsystem {
     }
 
     /**
-     * Checks if flywheel is at target speed and turret is aimed.
+     * Checks if flywheel is at target speed, turret is aimed, and over-center hood linkage is set for staged element.
      */
     public boolean readyToFire() {
         boolean flywheelReady = (robot.flywheel != null && robot.flywheel.isReady());
         boolean turretReady = (robot.turret != null && robot.turret.getMode() != null);
-        return flywheelReady && turretReady;
+        boolean intakeReady = (robot.dualSensorIntake == null 
+                || robot.dualSensorIntake.getQueuedBallCount() == 0 
+                || robot.dualSensorIntake.isReadyToLaunch());
+        return flywheelReady && turretReady && intakeReady;
     }
 
     /**

@@ -49,9 +49,9 @@ public class Drivetrain {
         this.telemetry = telemetry;
         this.follower = Constants.create(hardwareMap);
 
-        headingLock.enabled = true;
-        xLock.enabled = true;
-        yLock.enabled = true;
+        headingLock.enabled = false;
+        xLock.enabled = false;
+        yLock.enabled = false;
 
         if (poseTransfer != null && !poseTransfer.equals(Pose.zero())) {
             follower.setPose(poseTransfer);
@@ -215,6 +215,7 @@ public class Drivetrain {
                 telemetry.addData("X", follower.pose().x());
                 telemetry.addData("Y", follower.pose().y());
                 telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
+                telemetry.addData("RobotPose", String.format("%.2f,%.2f,%.2f", follower.pose().x(), follower.pose().y(), follower.pose().heading()));
             }
         });
     }

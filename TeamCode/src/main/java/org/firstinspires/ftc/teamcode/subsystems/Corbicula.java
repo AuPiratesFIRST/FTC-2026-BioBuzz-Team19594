@@ -5,16 +5,17 @@ import static com.pedropathing.ivy.commands.Commands.instant;
 import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.robot.Robot;
 
+import dev.nextftc.hardware.actuators.NextMotor;
+import dev.nextftc.hardware.actuators.NextServo;
 import dev.nextftc.robot.Mechanism;
 
 /**
- * Corbicula Subsystem.
- * Controls the Corbicula mechanism servo to move UP or DOWN.
+ * Dual-Servo Corbicula Subsystem using NextServo for accurate PWM range & position caching.
+ * Synchronizes corbicula1 and corbicula2 servos to rotate simultaneously.
  */
 @Config
 public class Corbicula implements Mechanism {
@@ -24,10 +25,17 @@ public class Corbicula implements Mechanism {
         DOWN
     }
 
-    public static double UP_POSITION = 0.8;
-    public static double DOWN_POSITION = 0.2;
+    public static double UP_POSITION = 0.6;
+    public static double DOWN_POSITION = 0;
 
-    private final Servo corbiculaServo;
+    public static double PWM_LOWER_US = 500.0;
+    public static double PWM_UPPER_US = 2500.0;
+
+    public static boolean reverseServo1 = false;
+    public static boolean reverseServo2 = true;
+
+    private final NextServo corbicula1;
+    private final NextServo corbicula2;
     private State state = State.DOWN;
 
     public Corbicula() {
@@ -39,22 +47,38 @@ public class Corbicula implements Mechanism {
     }
 
     public Corbicula(HardwareMap hardwareMap) {
-        Servo temp = null;
+        NextServo s1 = null;
+        NextServo s2 = null;
+
         if (hardwareMap != null) {
-            try {
-                temp = hardwareMap.get(Servo.class, "corbicula");
-            } catch (Exception e1) {
-                try {
-                    temp = hardwareMap.get(Servo.class, "corbiculaServo");
-                } catch (Exception e2) {
-                    try {
-                        temp = hardwareMap.get(Servo.class, "corbicula_servo");
-                    } catch (Exception ignored) {}
-                }
-            }
+            s1 = createNextServo(hardwareMap, "corbicula1", "corbicula", "corbiculaServo", "corbicula_servo");
+            s2 = createNextServo(hardwareMap, "corbicula2", "corbicula_servo2");
         }
-        this.corbiculaServo = temp;
-        down();
+
+        this.corbicula1 = s1;
+        this.corbicula2 = s2;
+
+        if (corbicula1 != null) {
+            try { corbicula1.setPwmRange(PWM_LOWER_US, PWM_UPPER_US); } catch (Throwable ignored) {}
+        }
+        if (corbicula2 != null) {
+            try { corbicula2.setPwmRange(PWM_LOWER_US, PWM_UPPER_US); } catch (Throwable ignored) {}
+        }
+
+        try {
+            down();
+        } catch (Throwable ignored) {}
+    }
+
+    private static NextServo createNextServo(HardwareMap hwMap, String... names) {
+        for (String name : names) {
+            try {
+                if (hwMap.servo.contains(name)) {
+                    return new NextServo(name, 0.005, NextMotor.Direction.FORWARD);
+                }
+            } catch (Exception ignored) {}
+        }
+        return null;
     }
 
     public State getState() {
@@ -88,13 +112,20 @@ public class Corbicula implements Mechanism {
     }
 
     public void setPosition(double position) {
-        if (corbiculaServo != null) {
-            corbiculaServo.setPosition(Range.clip(position, 0.0, 1.0));
+        double clipped = Range.clip(position, 0.0, 1.0);
+
+        if (corbicula1 != null) {
+            corbicula1.setPosition(reverseServo1 ? 1.0 - clipped : clipped);
+        }
+        if (corbicula2 != null) {
+            corbicula2.setPosition(reverseServo2 ? 1.0 - clipped : clipped);
         }
     }
 
     public double getPosition() {
-        return corbiculaServo != null ? corbiculaServo.getPosition() : (state == State.UP ? UP_POSITION : DOWN_POSITION);
+        if (corbicula1 != null) return corbicula1.getPosition();
+        if (corbicula2 != null) return corbicula2.getPosition();
+        return state == State.UP ? UP_POSITION : DOWN_POSITION;
     }
 
     public Command upCommand() {

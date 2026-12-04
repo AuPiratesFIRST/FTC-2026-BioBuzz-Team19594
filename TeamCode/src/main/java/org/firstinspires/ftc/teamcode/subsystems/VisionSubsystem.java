@@ -58,32 +58,51 @@ public class VisionSubsystem {
         Position cameraPosition = new Position(DistanceUnit.INCH, 0, CAMERA_Y_OFFSET, CAMERA_HEIGHT, 0);
         YawPitchRollAngles cameraOrientation = new YawPitchRollAngles(AngleUnit.DEGREES, 0, 0, 0, 0);
 
-        aprilTag = new AprilTagProcessor.Builder()
-                .setDrawTagID(true)
-                .setDrawTagOutline(true)
-                .setDrawAxes(true)
-                .setDrawCubeProjection(true)
-                .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
-                .setCameraPose(cameraPosition, cameraOrientation)
-                .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
-                .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
-                .setLensIntrinsics(270.376, 270.376, 153.340, 120.421) // calibrated for 320x240
-                .build();
-        aprilTag.setDecimation(2.0f);
+        AprilTagProcessor aprilTagTemp = null;
+        try {
+            aprilTagTemp = new AprilTagProcessor.Builder()
+                    .setDrawTagID(true)
+                    .setDrawTagOutline(true)
+                    .setDrawAxes(true)
+                    .setDrawCubeProjection(true)
+                    .setTagFamily(AprilTagProcessor.TagFamily.TAG_36h11)
+                    .setCameraPose(cameraPosition, cameraOrientation)
+                    .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+                    .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+                    .setLensIntrinsics(270.376, 270.376, 153.340, 120.421) // calibrated for 320x240
+                    .build();
+            aprilTagTemp.setDecimation(2.0f);
+        } catch (Throwable t) {
+            if (robot != null && robot.telemetry != null) {
+                robot.telemetry.addData("Vision Warning", "AprilTag native library not available: " + t.getMessage());
+            }
+        }
+        aprilTag = aprilTagTemp;
 
-        bioBuzzPipeline = new BioBuzzFieldMappingPipeline(robot != null ? robot.telemetry : null);
-        bioBuzzAdapter = new OpenCvPipelineAdapter(bioBuzzPipeline);
+        BioBuzzFieldMappingPipeline bioBuzzPipelineTemp = null;
+        OpenCvPipelineAdapter bioBuzzAdapterTemp = null;
+        try {
+            bioBuzzPipelineTemp = new BioBuzzFieldMappingPipeline(robot != null ? robot.telemetry : null);
+            bioBuzzAdapterTemp = new OpenCvPipelineAdapter(bioBuzzPipelineTemp);
+        } catch (Throwable t) {
+            if (robot != null && robot.telemetry != null) {
+                robot.telemetry.addData("Vision Warning", "OpenCV pipeline disabled in simulation: " + t.getMessage());
+            }
+        }
+        bioBuzzPipeline = bioBuzzPipelineTemp;
+        bioBuzzAdapter = bioBuzzAdapterTemp;
 
         CameraName cameraToUse = getCamera(hwMap);
 
         VisionPortal portal = null;
-        if (cameraToUse != null) {
+        if (cameraToUse != null && (aprilTag != null || bioBuzzAdapter != null)) {
             try {
-                portal = new VisionPortal.Builder()
+                VisionPortal.Builder builder = new VisionPortal.Builder()
                         .setCamera(cameraToUse)
-                        .setCameraResolution(new Size(320, 240))
-                        .addProcessors(aprilTag, bioBuzzAdapter)
-                        .build();
+                        .setCameraResolution(new Size(320, 240));
+                if (aprilTag != null) builder.addProcessor(aprilTag);
+                if (bioBuzzAdapter != null) builder.addProcessor(bioBuzzAdapter);
+                portal = builder.build();
             } catch (Exception e) {
                 if (robot != null && robot.telemetry != null) {
                     robot.telemetry.addData("Vision Error", "Failed to build VisionPortal: " + e.getMessage());
@@ -106,8 +125,8 @@ public class VisionSubsystem {
         if (mode == currentMode || visionPortal == null) return;
         boolean wantAprilTag = (mode == Mode.APRIL_TAG);
         try {
-            visionPortal.setProcessorEnabled(aprilTag, wantAprilTag);
-            visionPortal.setProcessorEnabled(bioBuzzAdapter, !wantAprilTag);
+            if (aprilTag != null) visionPortal.setProcessorEnabled(aprilTag, wantAprilTag);
+            if (bioBuzzAdapter != null) visionPortal.setProcessorEnabled(bioBuzzAdapter, !wantAprilTag);
             currentMode = mode;
         } catch (Exception ignored) {}
     }

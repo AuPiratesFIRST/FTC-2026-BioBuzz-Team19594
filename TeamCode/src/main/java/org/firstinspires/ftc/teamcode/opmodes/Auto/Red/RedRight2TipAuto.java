@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.Auto;
+package org.firstinspires.ftc.teamcode.opmodes.Auto.Red;
 
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
@@ -15,20 +15,17 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.paths.interpolator.Interpolator;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.teamcode.robot.Alliance;
 import org.firstinspires.ftc.teamcode.robot.RobotOpMode;
 import org.firstinspires.ftc.teamcode.subsystems.shooter.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.turret.Turret;
 import org.firstinspires.ftc.teamcode.vision.AprilTagNavigator;
 
 /**
- * Smart Autonomous: "Right 2 Tip Auto" with Vision Tip Verification.
- *
- * Uses AprilTag height and vertical motion tracking to verify if the goal has tipped.
- * If tipped: Proceeds immediately without wasting wait time.
- * If not tipped (missed shot): Runs adaptive fallback intake to re-collect pollen and re-attempt shoot.
+ * Red Alliance Autonomous: "Right 2 Tip Auto" with Vision Tip Verification.
  */
-@Autonomous(name = "BioBuzz: Right 2 Tip Auto (Vision Smart)", group = "Competition")
-public class Right2TipAuto extends RobotOpMode {
+@Autonomous(name = "BioBuzz: Red Right 2 Tip Auto", group = "Red Auto")
+public class RedRight2TipAuto extends RobotOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -77,25 +74,18 @@ public class Right2TipAuto extends RobotOpMode {
     @Override
     public void init() {
         super.init();
+        Alliance.color = Alliance.RED;
 
-        // Enable auto-aiming turret and flywheel velocity mode
-        robot.turret.setMode(Turret.Mode.AUTO_AIM);
-        robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+        if (robot.turret != null) robot.turret.setMode(Turret.Mode.AUTO_AIM);
+        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
     }
 
-    /**
-     * Checks if the goal target is down or actively tipping down.
-     */
     private boolean isGoalDownOrTipping() {
         if (robot.vision == null) return false;
         AprilTagNavigator nav = robot.vision.getAprilTagNavigator();
         return nav.isTargetDown() || nav.getVerticalDirection() == AprilTagNavigator.VerticalDirection.MOVING_DOWN;
     }
 
-    /**
-     * Smart Command: Checks AprilTag vision to verify if the goal target has tipped down or is moving down.
-     * Races vision tip detection against a max timeout (1000ms) to avoid stalling.
-     */
     private Command verifyTipOrTimeout() {
         return race(
                 waitUntil(this::isGoalDownOrTipping),
@@ -114,18 +104,16 @@ public class Right2TipAuto extends RobotOpMode {
 
         schedule(
                 sequential(
-                        say("Start Right 2 Tip Auto"),
+                        say("Start Red Right 2 Tip Auto"),
                         instant(() -> {
-                            robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
-                            robot.turret.setMode(Turret.Mode.AUTO_AIM);
+                            if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+                            if (robot.turret != null) robot.turret.setMode(Turret.Mode.AUTO_AIM);
                             if (robot.blocker != null) robot.blocker.block();
                         }),
 
-                        // First Shot (Burst Fire once flywheel ready & turret aimed)
                         say("Aiming First Shot"),
                         robot.scoring.fireBurstCommand(),
 
-                        // Move to corner intake position
                         parallel(
                                 robot.drivetrain.followPath(intakeCorner),
                                 sequential(
@@ -136,7 +124,6 @@ public class Right2TipAuto extends RobotOpMode {
                         waitMs(500),
                         robot.intake.off(),
 
-                        // Move to second shoot location
                         parallel(
                                 robot.drivetrain.followPath(toSecondShoot),
                                 sequential(
@@ -146,18 +133,14 @@ public class Right2TipAuto extends RobotOpMode {
                         ),
                         waitUntil(() -> !robot.drivetrain.follower.isBusy()),
 
-                        // Second Shot Execution (Synchronized Burst)
                         say("Firing second shoot burst"),
                         robot.scoring.fireBurstCommand(),
 
-                        // SMART VISION CHECK: Is goal down or moving down?
                         say("Checking goal tip status"),
                         verifyTipOrTimeout(),
 
-                        // Adaptive Branch based on Vision Tip Status
                         conditional(
                                 this::isGoalDownOrTipping,
-                                // BRANCH A: Goal is DOWN or MOVING DOWN -> Deploy Corbicula down early & intake flower
                                 sequential(
                                         say("Goal tipped! Deploying corbicula for flower intake"),
                                         robot.corbicula.downCommand(),
@@ -169,7 +152,6 @@ public class Right2TipAuto extends RobotOpMode {
                                         waitUntil(() -> !robot.drivetrain.follower.isBusy()),
                                         robot.scoring.fireBurstCommand()
                                 ),
-                                // BRANCH B: Goal STILL UP -> Deploy Corbicula, re-attempt flower pollen collect, and shoot extra burst
                                 sequential(
                                         say("Goal still UP. Deploying corbicula to shoot more"),
                                         robot.corbicula.downCommand(),
@@ -186,7 +168,6 @@ public class Right2TipAuto extends RobotOpMode {
                                 )
                         ),
 
-                        // Park
                         robot.drivetrain.followPath(park),
                         say("Parked and finished")
                 )

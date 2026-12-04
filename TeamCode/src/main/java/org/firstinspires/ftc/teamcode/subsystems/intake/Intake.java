@@ -17,6 +17,7 @@ import dev.nextftc.robot.Mechanism;
 @Config
 public class Intake implements Mechanism {
     public static boolean logCurrent = false;
+    public static double DEFAULT_POWER = 0.5;
 
     public static class IntakeShaft {
         public final DcMotorEx motor;
@@ -37,7 +38,7 @@ public class Intake implements Mechanism {
         }
 
         public Command on() {
-            return setPower(1);
+            return setPower(DEFAULT_POWER);
         }
 
         public Command off() {

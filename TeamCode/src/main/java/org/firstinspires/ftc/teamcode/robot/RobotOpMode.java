@@ -16,6 +16,10 @@ public abstract class RobotOpMode extends OpMode {
 
     @Override
     public void init() {
+        try {
+            dev.nextftc.hardware.RobotController.INSTANCE.onOpModePreInit(this);
+        } catch (Throwable ignored) {}
+
         Scheduler.reset();
         robot = new Robot(this);
 
@@ -30,6 +34,9 @@ public abstract class RobotOpMode extends OpMode {
                 robot.flywheel.command(),
                 robot.turret.command()
         );
+        if (robot.dualSensorIntake != null) {
+            schedule(robot.dualSensorIntake.command());
+        }
 
         loopTimer.reset();
         lastLoopTime = loopTimer.seconds();
@@ -37,6 +44,10 @@ public abstract class RobotOpMode extends OpMode {
 
     @Override
     public void init_loop() {
+        if (robot != null) {
+            robot.clearBulkCache();
+            robot.periodic();
+        }
         Scheduler.execute();
     }
 
@@ -49,6 +60,11 @@ public abstract class RobotOpMode extends OpMode {
         if (dt > 0) {
             loopTimeMs = dt * 1000.0;
             loopHz = 1.0 / dt;
+        }
+
+        if (robot != null) {
+            robot.clearBulkCache();
+            robot.periodic();
         }
 
         Scheduler.execute();

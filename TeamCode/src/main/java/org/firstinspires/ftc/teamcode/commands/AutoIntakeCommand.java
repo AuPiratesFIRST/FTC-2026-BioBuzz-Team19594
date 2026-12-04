@@ -21,6 +21,7 @@ public class AutoIntakeCommand implements Command {
     private final Drivetrain drive;
     private final VisionSubsystem vision;
     private boolean hasStartedPath = false;
+    private final com.qualcomm.robotcore.util.ElapsedTime timer = new com.qualcomm.robotcore.util.ElapsedTime();
 
     public AutoIntakeCommand(Drivetrain drive, VisionSubsystem vision) {
         this.drive = drive;
@@ -30,6 +31,7 @@ public class AutoIntakeCommand implements Command {
     @Override
     public void start() {
         hasStartedPath = false;
+        timer.reset();
     }
 
     @Override
@@ -63,8 +65,11 @@ public class AutoIntakeCommand implements Command {
 
     @Override
     public boolean done() {
-        // Command finishes when we've triggered a path and the robot stops being "busy"
-        return hasStartedPath && !drive.getFollower().isBusy();
+        if (hasStartedPath) {
+            return !drive.getFollower().isBusy();
+        }
+        // Timeout after 1.0 second if no target is found or vision is inactive/disabled
+        return timer.seconds() > 1.0;
     }
 
     @Override

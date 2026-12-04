@@ -6,9 +6,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.subsystems.turret.Turret;
 
-import dev.nextftc.hardware.RobotController;
-import dev.nextftc.hardware.actuators.NextMotor;
-
 /**
  * Diagnostic & Tuning OpMode for testing the Turret motor plugged into Port 0.
  *
@@ -45,12 +42,10 @@ public class TurretTestOpMode extends OpMode {
 
     @Override
     public void init() {
-        // Construct Turret using NextMotor targeting Port 0 ("0") or "turret"
-        NextMotor turretMotor = new NextMotor(RobotController.controlHub(), 0);
-        turret = new Turret(turretMotor);
+        turret = new Turret("turret");
         
         telemetry.addData("Status", "Turret Test OpMode Initialized");
-        telemetry.addData("Hardware Target", "Port 0 ('0' or 'turret')");
+        telemetry.addData("Hardware Target", "Control Hub Port 3 ('turret')");
         telemetry.update();
     }
 

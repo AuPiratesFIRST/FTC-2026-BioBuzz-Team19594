@@ -25,7 +25,8 @@ public class Blocker implements Mechanism {
     }
 
     public static double BLOCKED_POSITION = 0.0;
-    public static double UNBLOCKED_POSITION = 1.0;
+    public static double UNBLOCKED_POSITION = 0.5
+            ;
 
     // Aliases for compatibility
     public static double CLOSED_POSITION = BLOCKED_POSITION;
