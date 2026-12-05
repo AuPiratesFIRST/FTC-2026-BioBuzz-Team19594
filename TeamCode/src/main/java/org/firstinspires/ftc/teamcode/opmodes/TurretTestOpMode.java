@@ -64,7 +64,7 @@ public class TurretTestOpMode extends OpMode {
         // Manual stick drive mode when stick is moved significantly
         double manualStick = -gamepad1.left_stick_x;
         if (Math.abs(manualStick) > 0.1) {
-            turret.setManualPower(manualStick * 0.5); // Cap at 50% power for safety
+            turret.setManualPower(manualStick * Turret.maxPower);
             turret.setMode(Turret.Mode.MANUAL_ANGLE);
         } else {
             // Button controls for PID position targeting

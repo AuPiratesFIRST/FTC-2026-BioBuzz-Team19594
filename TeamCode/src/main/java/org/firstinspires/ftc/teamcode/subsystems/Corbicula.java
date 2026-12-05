@@ -31,6 +31,7 @@ public class Corbicula implements Mechanism {
     public static double PWM_LOWER_US = 500.0;
     public static double PWM_UPPER_US = 2500.0;
 
+    public static boolean enableSecondServo = false; // Set to true if second servo is plugged in
     public static boolean reverseServo1 = false;
     public static boolean reverseServo2 = true;
 
@@ -61,7 +62,7 @@ public class Corbicula implements Mechanism {
         if (corbicula1 != null) {
             try { corbicula1.setPwmRange(PWM_LOWER_US, PWM_UPPER_US); } catch (Throwable ignored) {}
         }
-        if (corbicula2 != null) {
+        if (enableSecondServo && corbicula2 != null) {
             try { corbicula2.setPwmRange(PWM_LOWER_US, PWM_UPPER_US); } catch (Throwable ignored) {}
         }
 
@@ -117,7 +118,7 @@ public class Corbicula implements Mechanism {
         if (corbicula1 != null) {
             corbicula1.setPosition(reverseServo1 ? 1.0 - clipped : clipped);
         }
-        if (corbicula2 != null) {
+        if (enableSecondServo && corbicula2 != null) {
             corbicula2.setPosition(reverseServo2 ? 1.0 - clipped : clipped);
         }
     }

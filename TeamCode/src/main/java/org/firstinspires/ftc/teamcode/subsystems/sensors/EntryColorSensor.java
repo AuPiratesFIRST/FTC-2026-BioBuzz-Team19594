@@ -15,7 +15,7 @@ import java.util.Locale;
  * for the REV Color Sensor V3 mounted at the intake ramp base.
  */
 public class EntryColorSensor {
-    public static double DETECTION_THRESHOLD_INCHES = 3.5;
+    public static double DETECTION_THRESHOLD_INCHES = 4.5;
     private static final int POLL_INTERVAL_CYCLES = 3;
 
     private final ColorRangeSensor sensor;
@@ -97,14 +97,34 @@ public class EntryColorSensor {
         }
     }
 
+    /**
+     * Multi-criteria HSV + Alpha-Normalized RGB classification:
+     * - Yellow Pollen: Hue 35°–85° or Green/Red ratio >= 0.85
+     * - Blue Element: Hue 180°–260° or Blue > 1.15 * Red
+     * - Red Element: Hue < 25° or > 330°
+     */
     public BallType classify(float r, float g, float b) {
-        if (b > r * 1.15f && b > g) {
+        int colorInt = android.graphics.Color.rgb(
+                (int) Math.min(255, r * 255),
+                (int) Math.min(255, g * 255),
+                (int) Math.min(255, b * 255)
+        );
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(colorInt, hsv);
+        float hue = hsv[0];
+
+        // 1. Blue Element: Hue in 180°–260° or Blue dominates
+        if ((hue >= 180f && hue <= 260f) || (b > r * 1.15f && b > g)) {
             return BallType.BLUE_BALL;
         }
+
+        // 2. Yellow Pollen: Hue in 35°–85° or Green/Red ratio >= 0.85
         float gr = g / Math.max(r, 0.001f);
-        if (gr >= 0.90f) {
+        if ((hue >= 35f && hue <= 85f) || (gr >= 0.85f && r > 0.05f)) {
             return BallType.YELLOW_BALL;
         }
+
+        // 3. Red Element: Red dominates with low hue
         return BallType.RED_BALL;
     }
 

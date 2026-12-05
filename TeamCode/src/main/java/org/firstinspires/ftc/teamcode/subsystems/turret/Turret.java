@@ -32,6 +32,7 @@ public final class Turret implements Mechanism {
     public static double kD = 0.001;
     public static double kI = 0.0;
     public static double iZone = 2.0;
+    public static double maxPower = 1.0; // Max power limit (1.0 = 100% full power)
     public static double incrementDegrees = 2.5;
 
     public static double MIN_TURRET_ANGLE_DEG = -320.0;
@@ -195,7 +196,7 @@ public final class Turret implements Mechanism {
         double error = targetDegrees - current;
         double output = controller.calculate(targetDegrees, error);
         try {
-            motor.setThrottle(Range.clip(output, -1.0, 1.0));
+            motor.setThrottle(Range.clip(output, -maxPower, maxPower));
         } catch (Throwable ignored) {}
     }
 

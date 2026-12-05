@@ -3,7 +3,9 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import static com.pedropathing.ivy.commands.Commands.infinite;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
@@ -121,9 +123,10 @@ public class Drivetrain {
 
     public void arcadeDrive(double forward, double strafe, double turn, boolean robotCentric) {
         if (robotCentric) {
-            follower.manual(forward, strafe, turn);
+            ManualDrive.driveOrHold(follower, forward, strafe, turn);
         } else {
-            drive(forward, strafe, turn);
+            DrivePowers powers = ManualDrive.fieldCentric(forward, strafe, turn, follower.pose().heading());
+            ManualDrive.driveOrHold(follower, powers);
         }
     }
 
