@@ -11,12 +11,13 @@ import org.firstinspires.ftc.teamcode.subsystems.sensors.DualSensorIntakeSubsyst
 import java.util.Locale;
 
 /**
- * Handles hardware mapping, I2C polling, color accumulation, and ball classification
+ * Handles hardware mapping, I2C polling, optical color accumulation, and ball classification
  * for the REV Color Sensor V3 mounted at the intake ramp base.
  */
 public class EntryColorSensor {
     public static double DETECTION_THRESHOLD_INCHES = 4.5;
-    private static final int POLL_INTERVAL_CYCLES = 3;
+    public static float MIN_LIGHT_INTENSITY = 0.02f; // Minimum optical light threshold
+    private static final int POLL_INTERVAL_CYCLES = 2; // Poll every 2 cycles for responsive detection
 
     private final ColorRangeSensor sensor;
     private double lastDistance = 999.0;
@@ -26,15 +27,20 @@ public class EntryColorSensor {
     private int sampleCount = 0;
     private BallType identifiedBall = BallType.UNKNOWN;
     private float lastGRRatio = 0f;
-    private String rawColorString = "R:0.00 G:0.00 B:0.00 | Hue:0° Sat:0.00 G/R:0.00";
+    private boolean lastTriggeredState = false;
+    private String rawColorString = "R:0.00 G:0.00 B:0.00 | Hue:0° G/R:0.00";
 
     public EntryColorSensor(HardwareMap hwMap, String... names) {
         this.sensor = findSensor(hwMap, names);
         if (sensor instanceof SwitchableLight) {
-            ((SwitchableLight) sensor).enableLight(true);
+            try {
+                ((SwitchableLight) sensor).enableLight(true);
+            } catch (Exception ignored) {}
         }
         if (sensor != null) {
-            sensor.setGain(4.0f);
+            try {
+                sensor.setGain(10.0f); // Higher gain for strong optical signal
+            } catch (Exception ignored) {}
         }
     }
 
@@ -43,65 +49,78 @@ public class EntryColorSensor {
     }
 
     /**
-     * Smart state-aware update: Only performs I2C reads if intake is active or if
-     * an element is currently mid-ramp (waiting to pass through on falling edge).
+     * Dual optical + proximity detection loop:
+     * Reads distance and normalized colors to detect and classify elements reliably.
      */
     public void update(boolean active) {
-        if (!active && !isTriggered()) {
-            return; // Skip expensive I2C bus reads when intake is idle & clear!
-        }
-
         pollCounter++;
         if (pollCounter >= POLL_INTERVAL_CYCLES) {
             pollCounter = 0;
 
-            double dist = lastDistance;
             if (sensor != null) {
+                // 1. Distance Proximity Check
                 try {
-                    dist = sensor.getDistance(DistanceUnit.INCH);
+                    double dist = sensor.getDistance(DistanceUnit.INCH);
+                    if (!Double.isNaN(dist) && !Double.isInfinite(dist)) {
+                        lastDistance = dist;
+                    }
                 } catch (Exception ignored) {}
-            }
-            if (Double.isNaN(dist) || Double.isInfinite(dist)) {
-                dist = 999.0;
-            }
-            lastDistance = dist;
 
-            if (dist < DETECTION_THRESHOLD_INCHES && sensor != null) {
-                NormalizedRGBA c = sensor.getNormalizedColors();
-                if (c.alpha > 0.005f) {
-                    float normR = c.red / c.alpha;
-                    float normG = c.green / c.alpha;
-                    float normB = c.blue / c.alpha;
+                // 2. Optical Normalized Colors Check
+                try {
+                    NormalizedRGBA c = sensor.getNormalizedColors();
+                    if (c != null) {
+                        float normR = c.red;
+                        float normG = c.green;
+                        float normB = c.blue;
+                        float totalIntensity = normR + normG + normB;
 
-                    sumR += normR;
-                    sumG += normG;
-                    sumB += normB;
-                    sampleCount++;
+                        // Trigger presence if distance < 4.5" OR optical light intensity > 0.02
+                        boolean elementPresent = (lastDistance < DETECTION_THRESHOLD_INCHES) || (totalIntensity > MIN_LIGHT_INTENSITY);
 
-                    float avgR = sumR / sampleCount;
-                    float avgG = sumG / sampleCount;
-                    float avgB = sumB / sampleCount;
+                        if (elementPresent) {
+                            sumR += normR;
+                            sumG += normG;
+                            sumB += normB;
+                            sampleCount++;
 
-                    lastGRRatio = avgG / Math.max(avgR, 0.001f);
+                            float avgR = sumR / sampleCount;
+                            float avgG = sumG / sampleCount;
+                            float avgB = sumB / sampleCount;
 
-                    float[] hsv = new float[3];
-                    android.graphics.Color.colorToHSV(c.toColor(), hsv);
+                            lastGRRatio = avgG / Math.max(avgR, 0.001f);
 
-                    rawColorString = String.format(Locale.US,
-                            "R:%.2f G:%.2f B:%.2f | Hue:%.0f° Sat:%.2f G/R:%.2f",
-                            normR, normG, normB, hsv[0], hsv[1], lastGRRatio);
+                            float[] hsv = new float[3];
+                            int colorInt = android.graphics.Color.rgb(
+                                    (int) Math.min(255, avgR * 255),
+                                    (int) Math.min(255, avgG * 255),
+                                    (int) Math.min(255, avgB * 255)
+                            );
+                            android.graphics.Color.colorToHSV(colorInt, hsv);
 
-                    identifiedBall = classify(avgR, avgG, avgB);
-                }
+                            rawColorString = String.format(Locale.US,
+                                    "R:%.2f G:%.2f B:%.2f | Hue:%.0f° G/R:%.2f",
+                                    avgR, avgG, avgB, hsv[0], lastGRRatio);
+
+                            identifiedBall = classify(avgR, avgG, avgB);
+                            lastTriggeredState = true;
+                        } else {
+                            if (lastTriggeredState) {
+                                resetAccumulators();
+                                lastTriggeredState = false;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
         }
     }
 
     /**
-     * Multi-criteria HSV + Alpha-Normalized RGB classification:
-     * - Yellow Pollen: Hue 35°–85° or Green/Red ratio >= 0.85
-     * - Blue Element: Hue 180°–260° or Blue > 1.15 * Red
-     * - Red Element: Hue < 25° or > 330°
+     * Multi-criteria HSV Hue + RGB ratio classification:
+     * - Blue Element: Hue in 180°–260° or Blue > 1.15 * Red
+     * - Yellow Pollen: Hue in 35°–85° or Green/Red ratio >= 0.85
+     * - Red Element: Red dominates with low hue
      */
     public BallType classify(float r, float g, float b) {
         int colorInt = android.graphics.Color.rgb(
@@ -120,16 +139,16 @@ public class EntryColorSensor {
 
         // 2. Yellow Pollen: Hue in 35°–85° or Green/Red ratio >= 0.85
         float gr = g / Math.max(r, 0.001f);
-        if ((hue >= 35f && hue <= 85f) || (gr >= 0.85f && r > 0.05f)) {
+        if ((hue >= 35f && hue <= 85f) || (gr >= 0.85f && r > 0.02f)) {
             return BallType.YELLOW_BALL;
         }
 
-        // 3. Red Element: Red dominates with low hue
+        // 3. Red Element: Red dominates
         return BallType.RED_BALL;
     }
 
     public boolean isTriggered() {
-        return lastDistance < DETECTION_THRESHOLD_INCHES;
+        return lastTriggeredState || (lastDistance < DETECTION_THRESHOLD_INCHES);
     }
 
     public void resetAccumulators() {

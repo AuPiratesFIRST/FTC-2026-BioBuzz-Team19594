@@ -20,9 +20,9 @@ public class CompetitionTeleOp extends RobotOpMode {
     private boolean lastY2 = false;
     private boolean lastDLeft = false;
     private boolean lastDRight = false;
-    private boolean lastCircle = false;
-    private boolean lastCross = false;
-    private boolean lastTriangle = false;
+    private boolean lastA2 = false;
+    private boolean lastB2 = false;
+    private boolean lastX2 = false;
 
     @Override
     public void init() {
@@ -36,7 +36,7 @@ public class CompetitionTeleOp extends RobotOpMode {
             robot.turret.setMode(Turret.Mode.AUTO_AIM);
         }
         if (robot.flywheel != null) {
-            robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+            robot.flywheel.setMode(Flywheel.Mode.OFF);
         }
     }
 
@@ -61,7 +61,7 @@ public class CompetitionTeleOp extends RobotOpMode {
     public void loop() {
         // === GAMEPAD 1 (DRIVER) CONTROLS ===
 
-        // 1. Toggle Field-Centric vs Robot-Centric Driving (Gamepad 1 Y Button)
+        // 1. Toggle Field-Centric vs Robot-Centric Driving (Gamepad 1 Y / Triangle)
         if (gamepad1.y && !lastY1) {
             robotCentric = !robotCentric;
             gamepad1.rumble(300);
@@ -89,7 +89,7 @@ public class CompetitionTeleOp extends RobotOpMode {
 
         // === GAMEPAD 2 (OPERATOR) CONTROLS ===
 
-        // 3. Toggle Pollen-Only Mode (Gamepad 2 Y Button)
+        // 3. Toggle Pollen-Only Mode (Gamepad 2 Y / Triangle)
         if (gamepad2.y && !lastY2) {
             pollenOnlyMode = !pollenOnlyMode;
             if (robot.dualSensorIntake != null) {
@@ -99,49 +99,52 @@ public class CompetitionTeleOp extends RobotOpMode {
         }
         lastY2 = gamepad2.y;
 
-        // 4. Manual Intake Control (Operator Gamepad 2 Right/Left Bumpers or Gamepad 1 fallback)
+        // 4. Manual Intake Control (Right Bumper = INTAKE, Left Bumper = REVERSE)
         boolean intakeOn = gamepad2.right_bumper || gamepad1.right_bumper;
         boolean intakeReverse = gamepad2.left_bumper || gamepad1.left_bumper;
 
         if (robot.intake != null) {
             if (intakeOn) {
-                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(0.5);
-                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(0.5);
+                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(1.0);
+                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(1.0);
             } else if (intakeReverse) {
                 if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(-1.0);
                 if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(-1.0);
-            } else if (gamepad1.right_trigger <= 0.3 && gamepad2.right_trigger <= 0.3 && !gamepad1.x && !gamepad2.x) {
+            } else if (gamepad1.right_trigger <= 0.3 && gamepad2.right_trigger <= 0.3) {
                 if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(0);
                 if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(0);
             }
         }
 
-        // 5. Synchronized Burst Fire (Gamepad 2 Right Trigger / X or Gamepad 1 fallback)
-        boolean fireRequested = (gamepad2.right_trigger > 0.3 || gamepad2.x || gamepad1.right_trigger > 0.3 || gamepad1.x);
+        // 5. Synchronized Burst Fire (Gamepad 2 Right Trigger / Gamepad 1 Right Trigger)
+        boolean fireRequested = (gamepad2.right_trigger > 0.3 || gamepad1.right_trigger > 0.3);
 
-        if (fireRequested && robot.scoring != null) {
-            schedule(robot.scoring.fireBurstCommand());
+        if (fireRequested) {
+            if (robot.flywheel != null) robot.flywheel.activate();
+            if (robot.blocker != null) robot.blocker.unblock();
+            if (robot.intake != null) {
+                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(1.0);
+                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(1.0);
+            }
+            if (robot.scoring != null) {
+                schedule(robot.scoring.fireBurstCommand());
+            }
+        } else {
+            if (robot.blocker != null) robot.blocker.block();
         }
 
-        // 6. Corbicula Flower Mechanism (Gamepad 2 D-Pad / Triggers)
+        // 6. Corbicula Flower Mechanism (Gamepad 2 Left Trigger / D-Pad Up = DOWN, D-Pad Down = UP)
         if (robot.corbicula != null) {
-            if (gamepad2.dpad_up || gamepad2.left_trigger > 0.3) {
+            if (gamepad2.left_trigger > 0.3 || gamepad1.left_trigger > 0.3) {
+                robot.corbicula.down();
+            } else if (gamepad2.dpad_up) {
                 robot.corbicula.down();
             } else if (gamepad2.dpad_down) {
                 robot.corbicula.up();
             }
         }
 
-        // 7. Blocker Servo Unblock
-        if (fireRequested && robot.blocker != null) {
-            robot.blocker.unblock();
-        } else if (robot.blocker != null) {
-            if (robot.scoring == null || !robot.scoring.readyToFire()) {
-                robot.blocker.block();
-            }
-        }
-
-        // 8. Turret Nudge Controls (Gamepad 2)
+        // 7. Turret Nudge Controls (Gamepad 2 D-Pad Left / Right)
         if (robot.turret != null) {
             if (gamepad2.dpad_left && !lastDLeft) {
                 robot.turret.moveLeft();
@@ -153,26 +156,46 @@ public class CompetitionTeleOp extends RobotOpMode {
         lastDLeft = gamepad2.dpad_left;
         lastDRight = gamepad2.dpad_right;
 
-        // 9. Field Relocalization Shortcuts (Gamepad 2)
-        if (gamepad2.circle && !lastCircle) {
-            relocalize(new Pose(83.755, 5.6, Math.PI));
-        }
-        if (gamepad2.cross && !lastCross) {
+        // 8. Field Relocalization Shortcuts (Gamepad 2 A / B / X Buttons)
+        if (gamepad2.a && !lastA2) {
             relocalize(new Pose(6.15, 7.28, Math.PI / 2));
         }
-        if (gamepad2.triangle && !lastTriangle) {
+        if (gamepad2.b && !lastB2) {
+            relocalize(new Pose(83.755, 5.6, Math.PI));
+        }
+        if (gamepad2.x && !lastX2) {
             relocalize(new Pose(39.25, 79.2, 0));
         }
-        lastCircle = gamepad2.circle;
-        lastCross = gamepad2.cross;
-        lastTriangle = gamepad2.triangle;
+        lastA2 = gamepad2.a;
+        lastB2 = gamepad2.b;
+        lastX2 = gamepad2.x;
 
-        // Diagnostics
+        // Telemetry Readout with REV PS4 Gamepad Button Labels
+        telemetry.addLine("=== REV PS4 GAMEPAD CONTROLS ===");
         telemetry.addData("Alliance Color", Alliance.color);
-        telemetry.addData("Drive Orientation", robotCentric ? "ROBOT-CENTRIC (G1 Y to switch)" : "FIELD-CENTRIC (G1 Y to switch)");
-        telemetry.addData("Pollen-Only Mode", pollenOnlyMode ? "ACTIVE (Locked Over-Center)" : "OFF (Auto-Classify)");
-        telemetry.addData("Blocker State", robot.blocker != null ? (robot.blocker.isBlocked() ? "BLOCKED" : "UNBLOCKED") : "N/A");
-        telemetry.addData("Corbicula State", robot.corbicula != null ? (robot.corbicula.isUp() ? "UP" : "DOWN") : "N/A");
+        telemetry.addData("Drive Orientation", robotCentric ? "ROBOT-CENTRIC (G1 Triangle/Y)" : "FIELD-CENTRIC (G1 Triangle/Y)");
+        telemetry.addData("Hood Mode", pollenOnlyMode ? "POLLEN ONLY (G2 Triangle/Y -> Locked 0.00)" : "BOTH ELEMENTS (G2 Triangle/Y -> Retracted 0.57)");
+        telemetry.addData("Blocker State", robot.blocker != null ? (robot.blocker.isBlocked() ? "BLOCKED" : "UNBLOCKED (Right Trigger)") : "N/A");
+        telemetry.addData("Corbicula State", robot.corbicula != null ? (robot.corbicula.isUp() ? "UP" : "DOWN (Left Trigger / D-Pad)") : "N/A");
+
+        // Flywheel Velocity Diagnostics
+        if (robot.flywheel != null) {
+            dev.nextftc.units.measuretypes.AngularVelocity targetVel = robot.flywheel.getTargetAngularVelocity();
+            dev.nextftc.units.measuretypes.AngularVelocity currentVel = robot.flywheel.getCurrentAngularVel();
+
+            double targetRps = (targetVel != null) ? targetVel.into(dev.nextftc.units.Units.RotationsPerSecond) : 0.0;
+            double currentRps = (currentVel != null) ? currentVel.into(dev.nextftc.units.Units.RotationsPerSecond) : 0.0;
+
+            double targetRpm = targetRps * 60.0;
+            double currentRpm = currentRps * 60.0;
+            double errorRpm = targetRpm - currentRpm;
+            double errorRps = targetRps - currentRps;
+
+            telemetry.addData("Flywheel Target", "%.0f RPM (%.1f RPS)", targetRpm, targetRps);
+            telemetry.addData("Flywheel Actual", "%.0f RPM (%.1f RPS)", currentRpm, currentRps);
+            telemetry.addData("Flywheel Error", "%.0f RPM (%.1f RPS)", errorRpm, errorRps);
+            telemetry.addData("Flywheel Status", robot.flywheel.isReady() ? "READY TO FIRE" : "SPINNING UP");
+        }
 
         super.loop();
     }

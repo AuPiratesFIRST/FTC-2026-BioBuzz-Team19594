@@ -50,6 +50,12 @@ public abstract class LeftWaitAuto extends RobotOpMode {
             robot.drivetrain.follower.setPose(start);
             schedule(
                     sequential(
+                            com.pedropathing.ivy.commands.Commands.instant(() -> {
+                                if (robot.flywheel != null) robot.flywheel.activate();
+                                if (robot.turret != null) robot.turret.setMode(org.firstinspires.ftc.teamcode.subsystems.turret.Turret.Mode.AUTO_AIM);
+                                if (robot.blocker != null) robot.blocker.block();
+                            }),
+                            robot.scoring.fireBurstCommand(),
                             robot.drivetrain.followPath(line(start, path1).constant(start.heading()))
                     )
             );

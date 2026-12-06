@@ -43,7 +43,7 @@ public class TwoTipPaths {
             poseFactory = PoseFactory.degrees().mirrorX(70.75).mirrorY(70.75);
         }
 
-        start = poseFactory.of(88.75 + 23.622, 134.5, 0);
+        start = poseFactory.of(110, 134.5, 0);
 
         spike = poseFactory.of(135, 134.5, 0);
 

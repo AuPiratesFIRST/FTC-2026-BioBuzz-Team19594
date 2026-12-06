@@ -27,7 +27,7 @@ public abstract class WrenchDressingAuto extends RobotOpMode {
     protected final Alliance alliance;
     protected final PoseFactory poseFactory = PoseFactory.degrees();
 
-    protected final Pose redShootingPose = poseFactory.of(54.3, 6.15, 180);
+    protected final Pose redShootingPose = poseFactory.of(55.7, 6.15, 180);
     protected final Pose redOffWallShoot = poseFactory.of(54.3, 6.15 + 3, 180);
     protected final Pose redCornerPose = poseFactory.of(10.5, 6.15, 180);
     protected final Pose redFlowerBackup = poseFactory.of(23.5, 46.5, 180);
@@ -92,7 +92,7 @@ public abstract class WrenchDressingAuto extends RobotOpMode {
         Alliance.color = alliance;
 
         if (robot.turret != null) robot.turret.setMode(Turret.Mode.AUTO_AIM);
-        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.OFF);
     }
 
     @Override

@@ -15,13 +15,13 @@ public class HivePoses {
 
     public static void update(Follower follower) {
         if (Alliance.color == Alliance.RED) {
-            if (follower.pose().y() > 72) {
+            if (follower.pose().y() > 70.75) {
                 currentHive = RED_HIVE_POSE_UPPER;
             } else {
                 currentHive = RED_HIVE_POSE_LOWER;
             }
         } else {
-            if (follower.pose().y() > 72) {
+            if (follower.pose().y() > 70.75) {
                 currentHive = BLUE_HIVE_POSE_UPPER;
             } else {
                 currentHive = BLUE_HIVE_POSE_LOWER;

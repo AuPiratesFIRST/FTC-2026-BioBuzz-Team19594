@@ -169,6 +169,8 @@ public class LockControllerAutoTuner extends RobotOpMode {
         telemetry.addLine("B: Run X Position Step Test (12\")");
         telemetry.addLine("X: Run Y Position Step Test (12\")");
         telemetry.addLine("Y: Apply Dashboard Gains Live");
+
+        telemetry.update();
     }
 
     private void startHeadingStepTest() {

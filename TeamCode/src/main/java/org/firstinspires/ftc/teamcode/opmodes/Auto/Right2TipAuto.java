@@ -26,7 +26,7 @@ public abstract class Right2TipAuto extends RobotOpMode {
     protected final Alliance alliance;
     protected final PoseFactory poseFactory = PoseFactory.degrees();
 
-    protected final Pose redStart = poseFactory.of(54.3, 6.15, 180);
+    protected final Pose redStart = poseFactory.of(55.7, 6.15, 180);
     protected final Pose redCornerPose = poseFactory.of(10.5, 6.15, 180);
     protected final Pose redShootByFlower = poseFactory.of(62.5, 132.5, 270);
     protected final Pose redFlowerBackup = poseFactory.of(46.5, 118, 90);
@@ -138,7 +138,7 @@ public abstract class Right2TipAuto extends RobotOpMode {
         Alliance.color = alliance;
 
         if (robot.turret != null) robot.turret.setMode(Turret.Mode.AUTO_AIM);
-        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.OFF);
     }
 
     private boolean isGoalDownOrTipping() {

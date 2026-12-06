@@ -108,7 +108,7 @@ public class FlywheelTestOpMode extends OpMode {
         telemetry.addData("Target Velocity", "%.1f RPS (%.0f RPM)", TEST_TARGET_RPS, targetRpm);
         telemetry.addData("Current Velocity", "%.1f RPS (%.0f RPM)", currentRps, currentRpm);
         telemetry.addData("Velocity Error", "%.1f RPS (%.0f RPM)", TEST_TARGET_RPS - currentRps, targetRpm - currentRpm);
-        telemetry.addData("At Ready Threshold (±40 RPS)", flywheel.isReady() ? "YES - READY TO FIRE" : "NO");
+        telemetry.addData("At Ready Threshold (±200 RPM)", flywheel.isReady() ? "YES - READY TO FIRE" : "NO");
 
         telemetry.addLine("\n=== CONTROLS ===");
         telemetry.addLine("A: Toggle ON/OFF | X: Low Speed (25 RPS) | Y: High Speed (45 RPS)");

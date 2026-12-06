@@ -33,7 +33,7 @@ public abstract class TwoTipAuto extends RobotOpMode {
         }
 
         if (robot.turret != null) robot.turret.setMode(Turret.Mode.AUTO_AIM);
-        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.VELOCITY);
+        if (robot.flywheel != null) robot.flywheel.setMode(Flywheel.Mode.OFF);
     }
 
     @Override

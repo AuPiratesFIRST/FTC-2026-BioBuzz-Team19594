@@ -149,6 +149,8 @@ public class SubsystemProfilerOpMode extends RobotOpMode {
         String bottleneck = findBottleneck();
         telemetry.addLine("\n=== PERFORMANCE DIAGNOSTIC ===");
         telemetry.addData("Largest Loop Bottleneck", bottleneck);
+
+        telemetry.update();
     }
 
     private static double smooth(double currentAvg, double newValue) {

@@ -113,6 +113,8 @@ public class CameraAutoTunerOpMode extends RobotOpMode {
         telemetry.addLine("D-Pad Up/Down: Exposure ±1ms | D-Pad Left/Right: Gain ±2");
         telemetry.addLine("X: Fast Motion Preset (8ms / 60) | Y: Balanced Preset (14ms / 35)");
         telemetry.addLine("A: Auto-Optimize for Active Target");
+
+        telemetry.update();
     }
 
     private void applyCameraSettings() {

@@ -12,8 +12,8 @@ import org.firstinspires.ftc.teamcode.subsystems.sensors.DualSensorIntakeSubsyst
  */
 @Config
 public class OverCenterHood {
-    public static double HOOD_SMALL_BALL_POS = 0.85; // Locked over-center (Small / Yellow Pollen)
-    public static double HOOD_LARGE_BALL_POS = 0.15; // Retracted position (Large / Alliance ball)
+    public static double HOOD_SMALL_BALL_POS = 0.0;  // Locked over-center (Small / Yellow Pollen)
+    public static double HOOD_LARGE_BALL_POS = 0.57; // Retracted position (Large / Alliance ball)
 
     private final NextServo hoodServo;
     private double currentTarget = HOOD_LARGE_BALL_POS;

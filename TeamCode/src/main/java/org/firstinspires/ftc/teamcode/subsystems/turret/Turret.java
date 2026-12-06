@@ -7,6 +7,7 @@ import com.pedropathing.controllers.Controller;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.math.MathHelpers;
 import org.firstinspires.ftc.teamcode.robot.Robot;
 import org.firstinspires.ftc.teamcode.util.VelocityCompensationCalculator;
 
@@ -35,8 +36,8 @@ public final class Turret implements Mechanism {
     public static double maxPower = 1.0; // Max power limit (1.0 = 100% full power)
     public static double incrementDegrees = 2.5;
 
-    public static double MIN_TURRET_ANGLE_DEG = -320.0;
-    public static double MAX_TURRET_ANGLE_DEG = 157.0;
+    public static double MIN_TURRET_ANGLE_DEG = -157.0;
+    public static double MAX_TURRET_ANGLE_DEG = 270;
 
     public static final double COUNTS_PER_REV = 537.7; // 537.7 PPR Output Shaft (goBILDA 5202/5203 19.2:1)
 
@@ -61,7 +62,7 @@ public final class Turret implements Mechanism {
     public Turret(String motorName) {
         this.motor = new NextMotor(motorName);
         if (this.motor != null) {
-            this.motor.setDirection(NextMotor.Direction.REVERSE);
+            this.motor.setDirection(NextMotor.Direction.FORWARD);
             this.motor.setZeroPowerBehavior(NextMotor.ZeroPowerBehavior.BRAKE);
             this.motor.setAnglePerCount(Units.Rotations.of(1.0 / COUNTS_PER_REV));
         }
@@ -70,7 +71,7 @@ public final class Turret implements Mechanism {
     public Turret(NextMotor motor) {
         this.motor = motor;
         if (this.motor != null) {
-            this.motor.setDirection(NextMotor.Direction.REVERSE);
+            this.motor.setDirection(NextMotor.Direction.FORWARD);
             this.motor.setZeroPowerBehavior(NextMotor.ZeroPowerBehavior.BRAKE);
             this.motor.setAnglePerCount(Units.Rotations.of(1.0 / COUNTS_PER_REV));
         }
@@ -143,9 +144,15 @@ public final class Turret implements Mechanism {
         return targetDegrees;
     }
 
-    public void setTargetDegrees(double targetDegrees) {
+    public void setTargetDegrees(double targetDeg) {
         setMode(Mode.MANUAL_ANGLE);
-        this.targetDegrees = Range.clip(targetDegrees, MIN_TURRET_ANGLE_DEG, MAX_TURRET_ANGLE_DEG);
+        targetDeg = MathHelpers.wrapAngleDegrees(targetDeg);
+        if (targetDeg > MAX_TURRET_ANGLE_DEG) {
+            targetDeg -= 360.0;
+        } else if (targetDeg < MIN_TURRET_ANGLE_DEG) {
+            targetDeg += 360.0;
+        }
+        this.targetDegrees = Range.clip(targetDeg, MIN_TURRET_ANGLE_DEG, MAX_TURRET_ANGLE_DEG);
     }
 
     public void setTurretAngle(double angleRad) {
@@ -211,8 +218,14 @@ public final class Turret implements Mechanism {
         switch (mode) {
             case AUTO_AIM:
                 double autoAimRad = VelocityCompensationCalculator.getTurretAngle();
-                targetDegrees = Math.toDegrees(autoAimRad) + Math.toDegrees(turretOffsetRad);
-                targetDegrees = Range.clip(targetDegrees, MIN_TURRET_ANGLE_DEG, MAX_TURRET_ANGLE_DEG);
+                double targetDeg = Math.toDegrees(autoAimRad) + Math.toDegrees(turretOffsetRad);
+                targetDeg = MathHelpers.wrapAngleDegrees(targetDeg);
+                if (targetDeg > MAX_TURRET_ANGLE_DEG) {
+                    targetDeg -= 360.0;
+                } else if (targetDeg < MIN_TURRET_ANGLE_DEG) {
+                    targetDeg += 360.0;
+                }
+                targetDegrees = Range.clip(targetDeg, MIN_TURRET_ANGLE_DEG, MAX_TURRET_ANGLE_DEG);
                 runPidToTarget();
                 break;
 

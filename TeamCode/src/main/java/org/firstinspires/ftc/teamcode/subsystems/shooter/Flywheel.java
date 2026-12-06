@@ -28,9 +28,8 @@ public class Flywheel implements Mechanism {
 
     private NextMotor shooterMotorL = new NextMotor("flywheel");
 
-    // Corrected velocity constants for RotationsPerSecond (RPS) velocity control
-    // 1 RPS = 28 ticks/s -> kV_RPS = 28 * 0.0003574877 = 0.01000965
-    public static double kV = 0.01000965, kS = 0.09649105, kP = 0.005;
+    // Precision calibrated for 3874 RPM (64.57 RPS) zero-error feedforward: kV = 0.007639, kS = 0.0820, kP = 0.015
+    public static double kV = 0.007639, kS = 0.0820, kP = 0.015;
 
     // Threshold in RPM to avoid constant micro-adjustments/jitter while driving
     public static double rpmDeadband = 50.0; // Changes smaller than 50 RPM will keep previous target
@@ -113,13 +112,16 @@ public class Flywheel implements Mechanism {
         setMode(Mode.VELOCITY);
     }
 
+    public static double READY_THRESHOLD_RPM = 200.0; // Ready tolerance threshold in RPM (~3.33 RPS)
+
     public boolean isReady() {
         if (mode == Mode.OFF) return false;
         AngularVelocity current = getCurrentAngularVel();
         if (current == null || target == null) return false;
         double currentRps = current.into(RotationsPerSecond);
         double targetRps = target.into(RotationsPerSecond);
-        return targetRps > 0 && Math.abs(currentRps - targetRps) <= 5.0; // Ready when within 5 RPS (~300 RPM)
+        double readyThresholdRps = READY_THRESHOLD_RPM / 60;
+        return targetRps > 0 && Math.abs(currentRps - targetRps) <= readyThresholdRps;
     }
 
     public boolean getActivated() {

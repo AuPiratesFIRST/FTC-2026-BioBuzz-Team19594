@@ -94,6 +94,8 @@ public class VelocityCompensationCalculator {
             0.61
     };
 
+    public static double speedBoostTicks = 150.0; // Global speed boost added to all distance points (~320 RPM boost)
+
     public static double[] distances;
     public static double[] adjustedFlywheelSpeedValues;
     public static double minSpeedBound;
@@ -119,7 +121,7 @@ public class VelocityCompensationCalculator {
             rawDistances[i] = distance(
                     new Pose(tablePositions[i].x() - SHOOTER_OFFSET_X, tablePositions[i].y()),
                     HivePoses.BLUE_HIVE_POSE_LOWER);
-            rawSpeeds[i] = flywheelSpeedValues[i] - 20; // adjusted flywheel speed
+            rawSpeeds[i] = flywheelSpeedValues[i] + speedBoostTicks; // boosted flywheel speed
             rawHoods[i] = hoodServoValues[i];
         }
 

@@ -104,8 +104,8 @@ public class BioBuzzTeleOp extends RobotOpMode {
 
         if (robot.intake != null) {
             if (intakeOn) {
-                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(0.5);
-                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(0.5);
+                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(1.0);
+                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(1.0);
             } else if (intakeReverse) {
                 if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(-1.0);
                 if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(-1.0);
@@ -146,6 +146,25 @@ public class BioBuzzTeleOp extends RobotOpMode {
         telemetry.addData("Pollen-Only Mode", pollenOnlyMode ? "ACTIVE (Locked Over-Center)" : "OFF (Auto-Classify)");
         telemetry.addData("Blocker State", robot.blocker != null ? (robot.blocker.isBlocked() ? "BLOCKED" : "UNBLOCKED") : "N/A");
         telemetry.addData("Corbicula State", robot.corbicula != null ? (robot.corbicula.isUp() ? "UP" : "DOWN") : "N/A");
+
+        // Flywheel Velocity Diagnostics
+        if (robot.flywheel != null) {
+            dev.nextftc.units.measuretypes.AngularVelocity targetVel = robot.flywheel.getTargetAngularVelocity();
+            dev.nextftc.units.measuretypes.AngularVelocity currentVel = robot.flywheel.getCurrentAngularVel();
+
+            double targetRps = (targetVel != null) ? targetVel.into(dev.nextftc.units.Units.RotationsPerSecond) : 0.0;
+            double currentRps = (currentVel != null) ? currentVel.into(dev.nextftc.units.Units.RotationsPerSecond) : 0.0;
+
+            double targetRpm = targetRps * 60.0;
+            double currentRpm = currentRps * 60.0;
+            double errorRpm = targetRpm - currentRpm;
+            double errorRps = targetRps - currentRps;
+
+            telemetry.addData("Flywheel Target", "%.0f RPM (%.1f RPS)", targetRpm, targetRps);
+            telemetry.addData("Flywheel Actual", "%.0f RPM (%.1f RPS)", currentRpm, currentRps);
+            telemetry.addData("Flywheel Error", "%.0f RPM (%.1f RPS)", errorRpm, errorRps);
+            telemetry.addData("Flywheel Status", robot.flywheel.isReady() ? "READY TO FIRE" : "SPINNING UP");
+        }
 
         super.loop();
     }

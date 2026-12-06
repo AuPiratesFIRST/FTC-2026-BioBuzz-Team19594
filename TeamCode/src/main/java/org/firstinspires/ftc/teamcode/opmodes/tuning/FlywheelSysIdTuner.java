@@ -11,6 +11,14 @@ import dev.nextftc.telemetry.TelemetryTable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Automated SysId Feedforward Tuner for Flywheel Velocity Controller.
+ *
+ * Computes feedforward constants (kS, kV) matched directly to Flywheel.java & NextMotor:
+ *  - kV (Ticks/Sec): For NextFTC NextMotor / shooterMotorL velocity setpoint
+ *  - kV (RPS): For Rotations Per Second setpoint
+ *  - kS: Static friction offset
+ */
 @Config("FlywheelSysIdTuner")
 @TeleOp(name = "BioBuzz: Flywheel SysId Tuner", group = "Tuning")
 public class FlywheelSysIdTuner extends OpMode {
@@ -20,12 +28,14 @@ public class FlywheelSysIdTuner extends OpMode {
     public static double POWER_STEP = 0.1;
 
     public static double SETTLE_TIME_SECONDS = 3.0;
-    public static int SAMPLES_PER_STEP = 10;
+    public static int SAMPLES_PER_STEP = 15;
     public static double SAMPLE_INTERVAL_SECONDS = 0.05;
+
+    public static double ENCODER_PPR = 28.0; // REV / goBILDA 1-motor PPR
 
     private final TelemetryTable table = Telemetry.table("Flywheel SysId Tuner");
 
-    private final List<Double> velocities = new ArrayList<>();
+    private final List<Double> rawTicksVelocities = new ArrayList<>();
     private final List<Double> powers = new ArrayList<>();
 
     private DcMotorEx motor;
@@ -34,18 +44,18 @@ public class FlywheelSysIdTuner extends OpMode {
     private long stepStartTime;
     private long lastSampleTime;
 
-    private double velocitySum;
+    private double velocitySumTicks;
     private int sampleCount;
 
     private int stepSamples;
     private boolean settling;
     private boolean finished;
 
-    private static double[] linearRegression(
-            List<Double> xValues,
-            List<Double> yValues
-    ) {
+    private static double[] linearRegression(List<Double> xValues, List<Double> yValues) {
         int n = xValues.size();
+        if (n < 2) {
+            return new double[]{Double.NaN, Double.NaN, Double.NaN};
+        }
 
         double meanX = 0;
         double meanY = 0;
@@ -70,9 +80,7 @@ public class FlywheelSysIdTuner extends OpMode {
         }
 
         if (denominator == 0) {
-            return new double[]{
-                    Double.NaN, Double.NaN, Double.NaN
-            };
+            return new double[]{Double.NaN, Double.NaN, Double.NaN};
         }
 
         double kV = numerator / denominator;
@@ -91,9 +99,7 @@ public class FlywheelSysIdTuner extends OpMode {
             totalSum += deviation * deviation;
         }
 
-        double rSquared = totalSum == 0
-                ? Double.NaN
-                : 1.0 - residualSum / totalSum;
+        double rSquared = totalSum == 0 ? Double.NaN : 1.0 - (residualSum / totalSum);
 
         return new double[]{kS, kV, rSquared};
     }
@@ -101,6 +107,8 @@ public class FlywheelSysIdTuner extends OpMode {
     @Override
     public void init() {
         motor = hardwareMap.get(DcMotorEx.class, "flywheel");
+        // Match direction with Flywheel.java (REVERSE)
+        motor.setDirection(DcMotorEx.Direction.REVERSE);
 
         currentPower = START_POWER;
         settling = true;
@@ -130,8 +138,19 @@ public class FlywheelSysIdTuner extends OpMode {
 
         motor.setPower(currentPower);
 
+        // Absolute velocity to ensure positive readings
+        double rawTicksPerSec = Math.abs(motor.getVelocity());
+        double currentRps = rawTicksPerSec / ENCODER_PPR;
+        double currentRpm = currentRps * 60.0;
+
         table.log("Power", currentPower);
-        table.log("Velocity", motor.getVelocity());
+        table.log("Velocity (Ticks/s)", rawTicksPerSec);
+        table.log("Velocity (RPS)", currentRps);
+        table.log("Velocity (RPM)", currentRpm);
+
+        telemetry.addData("Status", settling ? "Settling" : "Sampling");
+        telemetry.addData("Power Step", "%.2f", currentPower);
+        telemetry.addData("Current Speed", "%.0f RPM (%.1f RPS)", currentRpm, currentRps);
 
         if (settling) {
             double elapsed = (now - stepStartTime) / 1e9;
@@ -141,12 +160,13 @@ public class FlywheelSysIdTuner extends OpMode {
 
             if (elapsed >= SETTLE_TIME_SECONDS) {
                 settling = false;
-                velocitySum = 0;
+                velocitySumTicks = 0;
                 sampleCount = 0;
                 stepSamples = 0;
                 lastSampleTime = now;
             }
 
+            telemetry.update();
             return;
         }
 
@@ -155,11 +175,11 @@ public class FlywheelSysIdTuner extends OpMode {
         if (now - lastSampleTime >= sampleInterval) {
             lastSampleTime = now;
 
-            velocitySum += motor.getVelocity();
+            velocitySumTicks += rawTicksPerSec;
             sampleCount++;
             stepSamples++;
 
-            table.log("Sample Velocity", motor.getVelocity());
+            table.log("Sample Ticks/s", rawTicksPerSec);
             table.log("Sample Count", stepSamples);
         }
 
@@ -174,12 +194,14 @@ public class FlywheelSysIdTuner extends OpMode {
                 beginStep();
             }
         }
+
+        telemetry.update();
     }
 
     private void beginStep() {
         settling = true;
         stepStartTime = System.nanoTime();
-        velocitySum = 0;
+        velocitySumTicks = 0;
         sampleCount = 0;
         stepSamples = 0;
 
@@ -194,37 +216,53 @@ public class FlywheelSysIdTuner extends OpMode {
             return;
         }
 
-        double avgVelocity = velocitySum / sampleCount;
+        double avgTicksPerSec = velocitySumTicks / sampleCount;
 
-        velocities.add(avgVelocity);
-        powers.add(currentPower);
+        // Only include non-zero moving steps for accurate regression
+        if (avgTicksPerSec > 50.0) {
+            rawTicksVelocities.add(avgTicksPerSec);
+            powers.add(currentPower);
+        }
 
-        table.log("Average Velocity", avgVelocity);
+        table.log("Average Ticks/s", avgTicksPerSec);
         table.log("Recorded Power", currentPower);
-        table.log("Data Points", velocities.size());
+        table.log("Data Points", rawTicksVelocities.size());
 
-        double[] fit = linearRegression(velocities, powers);
+        if (rawTicksVelocities.size() >= 2) {
+            double[] fitTicks = linearRegression(rawTicksVelocities, powers);
+            double kS = fitTicks[0];
+            double kV_ticks = fitTicks[1];
+            double rSquared = fitTicks[2];
 
-        table.log("kS Estimate", fit[0]);
-        table.log("kV Estimate", fit[1]);
-        table.log("R^2", fit[2]);
+            table.log("kS Estimate", kS);
+            table.log("kV Estimate", kV_ticks);
+            table.log("R^2", rSquared);
+        }
     }
 
     private void finish() {
         finished = true;
         motor.setPower(0);
 
-        if (velocities.size() >= 2) {
-            double[] fit = linearRegression(velocities, powers);
+        if (rawTicksVelocities.size() >= 2) {
+            double[] fitTicks = linearRegression(rawTicksVelocities, powers);
+            double kS = fitTicks[0];
+            double kV_ticks = fitTicks[1];
+            double rSquared = fitTicks[2];
 
             table.log("Status", "Complete");
-            table.log("Final kS", fit[0]);
-            table.log("Final kV", fit[1]);
-            table.log("Final R^2", fit[2]);
-            table.log("Total Data Points", velocities.size());
+            table.log("Final kS", kS);
+            table.log("Final kV", kV_ticks);
+            table.log("Final R^2", rSquared);
+
+            telemetry.addLine("=== COPY DIRECTLY INTO Flywheel.java ===");
+            telemetry.addData("Copy/Paste Line", "public static double kV = %.6f, kS = %.4f;", kV_ticks, kS);
+            telemetry.addData("Fit Quality (R^2)", "%.4f", rSquared);
         } else {
             table.log("Status", "Insufficient Data");
+            telemetry.addLine("SysId Error: Insufficient motion data collected.");
         }
+        telemetry.update();
     }
 
     @Override

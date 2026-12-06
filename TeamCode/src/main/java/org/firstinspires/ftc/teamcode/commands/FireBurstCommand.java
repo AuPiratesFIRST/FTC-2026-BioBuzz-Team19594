@@ -40,10 +40,9 @@ public class FireBurstCommand implements Command {
     public void execute() {
         if (!burstStarted) {
             // Check if Flywheel is at speed and Turret is aligned
-            boolean flywheelReady = (robot.flywheel != null && robot.flywheel.isReady());
             boolean scoringReady = (robot.scoring != null && robot.scoring.readyToFire());
 
-            if (flywheelReady || scoringReady || timer.seconds() > 1.0) {
+            if (scoringReady || timer.seconds() > 1.0) {
                 // 2. Unblock and start intake transfer to release pollen burst
                 if (robot.blocker != null) robot.blocker.unblock();
                 if (robot.intake != null) robot.intake.on();

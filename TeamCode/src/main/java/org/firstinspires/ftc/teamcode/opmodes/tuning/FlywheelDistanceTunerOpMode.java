@@ -134,6 +134,8 @@ public class FlywheelDistanceTunerOpMode extends RobotOpMode {
         telemetry.addLine("D-Pad Up / Down: Adjust Speed ±25 ticks/s (~50 RPM)");
         telemetry.addLine("Right Trigger / X: Fire Test Burst Shot");
         telemetry.addLine("Y: Save & Rebuild Speed Curve");
+
+        telemetry.update();
     }
 
     private void driveToCurrentPose() {

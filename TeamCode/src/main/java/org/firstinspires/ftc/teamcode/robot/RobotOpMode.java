@@ -34,6 +34,10 @@ public abstract class RobotOpMode extends OpMode {
                 robot.flywheel.command(),
                 robot.turret.command()
         );
+        if (robot.flywheel != null) {
+            robot.flywheel.setMode(org.firstinspires.ftc.teamcode.subsystems.shooter.Flywheel.Mode.OFF);
+        }
+
         if (robot.dualSensorIntake != null) {
             schedule(robot.dualSensorIntake.command());
         }
@@ -75,8 +79,17 @@ public abstract class RobotOpMode extends OpMode {
 
     @Override
     public void start() {
+        if (robot != null && robot.dualSensorIntake != null) {
+            robot.dualSensorIntake.preloadPollen(4);
+        }
+
         if (robot != null && robot.drivetrain != null && robot.drivetrain.follower != null) {
-            if (org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose != null) {
+            // Save starting pose when Autonomous/TeleOp starts
+            org.firstinspires.ftc.teamcode.OpModeStorage.autonomousStartPose = robot.drivetrain.follower.pose();
+
+            // In TeleOp, restore ending pose from Autonomous if available
+            if (org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose != null 
+                    && !org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose.equals(com.pedropathing.math.Pose.zero())) {
                 robot.drivetrain.follower.setPose(org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose);
                 robot.drivetrain.follower.update();
             }
@@ -86,6 +99,7 @@ public abstract class RobotOpMode extends OpMode {
     @Override
     public void stop() {
         if (robot != null && robot.drivetrain != null && robot.drivetrain.follower != null) {
+            // Save ending pose when Autonomous/TeleOp stops
             org.firstinspires.ftc.teamcode.OpModeStorage.autonomousEndPose = robot.drivetrain.follower.pose();
             org.firstinspires.ftc.teamcode.subsystems.Drivetrain.localize(robot.drivetrain.follower.pose());
         }

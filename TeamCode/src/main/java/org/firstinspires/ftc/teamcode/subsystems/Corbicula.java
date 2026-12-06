@@ -31,7 +31,7 @@ public class Corbicula implements Mechanism {
     public static double PWM_LOWER_US = 500.0;
     public static double PWM_UPPER_US = 2500.0;
 
-    public static boolean enableSecondServo = false; // Set to true if second servo is plugged in
+    public static boolean enableSecondServo = true; // Enables both corbicula1 and corbicula2 servos
     public static boolean reverseServo1 = false;
     public static boolean reverseServo2 = true;
 
