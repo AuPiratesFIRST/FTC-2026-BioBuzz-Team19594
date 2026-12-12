@@ -109,7 +109,7 @@ public class DualSensorIntakeTestOpMode extends RobotOpMode {
         telemetry.addLine("B: Force Retract Hood (Large/Alliance)");
         telemetry.addLine("X: Reset FIFO Ball Queue");
 
-        // Execute scheduler tasks and flush telemetry to Driver Station LAST
+        telemetry.update();
         super.loop();
     }
 }

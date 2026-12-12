@@ -15,8 +15,9 @@ import java.util.Locale;
  * for the REV Color Sensor V3 mounted at the intake ramp base.
  */
 public class EntryColorSensor {
-    public static double DETECTION_THRESHOLD_INCHES = 4.5;
-    public static float MIN_LIGHT_INTENSITY = 0.02f; // Minimum optical light threshold
+    public static double DETECTION_THRESHOLD_INCHES = 0.6;
+    public static double RELEASE_THRESHOLD_INCHES = 1.0; // Hysteresis threshold to prevent flicker
+    public static float SENSOR_GAIN = 4.0f; // Gain 4 to prevent channel clipping at close range
     private static final int POLL_INTERVAL_CYCLES = 2; // Poll every 2 cycles for responsive detection
 
     private final ColorRangeSensor sensor;
@@ -39,7 +40,7 @@ public class EntryColorSensor {
         }
         if (sensor != null) {
             try {
-                sensor.setGain(10.0f); // Higher gain for strong optical signal
+                sensor.setGain(SENSOR_GAIN);
             } catch (Exception ignored) {}
         }
     }
@@ -49,70 +50,70 @@ public class EntryColorSensor {
     }
 
     /**
-     * Dual optical + proximity detection loop:
-     * Reads distance and normalized colors to detect and classify elements reliably.
+     * Proximity-driven distance detection loop with hysteresis:
+     * Presence decided strictly by proximity distance threshold (0.6" detect / 1.0" release).
+     * Color read occurs ONLY when a ball is present.
      */
     public void update(boolean active) {
+        if (sensor == null || !active) return;
+
         pollCounter++;
-        if (pollCounter >= POLL_INTERVAL_CYCLES) {
-            pollCounter = 0;
+        if (pollCounter < POLL_INTERVAL_CYCLES) return;
+        pollCounter = 0;
 
-            if (sensor != null) {
-                // 1. Distance Proximity Check
-                try {
-                    double dist = sensor.getDistance(DistanceUnit.INCH);
-                    if (!Double.isNaN(dist) && !Double.isInfinite(dist)) {
-                        lastDistance = dist;
-                    }
-                } catch (Exception ignored) {}
-
-                // 2. Optical Normalized Colors Check
-                try {
-                    NormalizedRGBA c = sensor.getNormalizedColors();
-                    if (c != null) {
-                        float normR = c.red;
-                        float normG = c.green;
-                        float normB = c.blue;
-                        float totalIntensity = normR + normG + normB;
-
-                        // Trigger presence if distance < 4.5" OR optical light intensity > 0.02
-                        boolean elementPresent = (lastDistance < DETECTION_THRESHOLD_INCHES) || (totalIntensity > MIN_LIGHT_INTENSITY);
-
-                        if (elementPresent) {
-                            sumR += normR;
-                            sumG += normG;
-                            sumB += normB;
-                            sampleCount++;
-
-                            float avgR = sumR / sampleCount;
-                            float avgG = sumG / sampleCount;
-                            float avgB = sumB / sampleCount;
-
-                            lastGRRatio = avgG / Math.max(avgR, 0.001f);
-
-                            float[] hsv = new float[3];
-                            int colorInt = android.graphics.Color.rgb(
-                                    (int) Math.min(255, avgR * 255),
-                                    (int) Math.min(255, avgG * 255),
-                                    (int) Math.min(255, avgB * 255)
-                            );
-                            android.graphics.Color.colorToHSV(colorInt, hsv);
-
-                            rawColorString = String.format(Locale.US,
-                                    "R:%.2f G:%.2f B:%.2f | Hue:%.0f° G/R:%.2f",
-                                    avgR, avgG, avgB, hsv[0], lastGRRatio);
-
-                            identifiedBall = classify(avgR, avgG, avgB);
-                            lastTriggeredState = true;
-                        } else {
-                            if (lastTriggeredState) {
-                                resetAccumulators();
-                                lastTriggeredState = false;
-                            }
-                        }
-                    }
-                } catch (Exception ignored) {}
+        // 1. Proximity Distance Check
+        double dist = 999.0;
+        try {
+            double d = sensor.getDistance(DistanceUnit.INCH);
+            if (!Double.isNaN(d) && !Double.isInfinite(d)) {
+                dist = d;
             }
+        } catch (Exception ignored) {}
+        lastDistance = dist;
+
+        // 2. Schmitt Trigger Hysteresis (0.6" detect / 1.0" release)
+        boolean present = lastTriggeredState
+                ? dist < RELEASE_THRESHOLD_INCHES
+                : dist < DETECTION_THRESHOLD_INCHES;
+
+        if (present) {
+            lastTriggeredState = true;
+            try {
+                NormalizedRGBA c = sensor.getNormalizedColors();
+                if (c != null) {
+                    float normR = c.red;
+                    float normG = c.green;
+                    float normB = c.blue;
+
+                    sumR += normR;
+                    sumG += normG;
+                    sumB += normB;
+                    sampleCount++;
+
+                    float avgR = sumR / sampleCount;
+                    float avgG = sumG / sampleCount;
+                    float avgB = sumB / sampleCount;
+
+                    lastGRRatio = avgG / Math.max(avgR, 0.001f);
+
+                    float[] hsv = new float[3];
+                    int colorInt = android.graphics.Color.rgb(
+                            (int) Math.min(255, avgR * 255),
+                            (int) Math.min(255, avgG * 255),
+                            (int) Math.min(255, avgB * 255)
+                    );
+                    android.graphics.Color.colorToHSV(colorInt, hsv);
+
+                    rawColorString = String.format(Locale.US,
+                            "R:%.2f G:%.2f B:%.2f | Hue:%.0f° G/R:%.2f",
+                            avgR, avgG, avgB, hsv[0], lastGRRatio);
+
+                    identifiedBall = classify(avgR, avgG, avgB);
+                }
+            } catch (Exception ignored) {}
+        } else if (lastTriggeredState) {
+            lastTriggeredState = false;
+            resetAccumulators();
         }
     }
 
@@ -148,7 +149,7 @@ public class EntryColorSensor {
     }
 
     public boolean isTriggered() {
-        return lastTriggeredState || (lastDistance < DETECTION_THRESHOLD_INCHES);
+        return lastTriggeredState;
     }
 
     public void resetAccumulators() {
@@ -156,6 +157,7 @@ public class EntryColorSensor {
         sumG = 0f;
         sumB = 0f;
         sampleCount = 0;
+        identifiedBall = BallType.UNKNOWN; // Clear previous ball color to prevent stale carryover
     }
 
     public double getDistance() { return lastDistance; }

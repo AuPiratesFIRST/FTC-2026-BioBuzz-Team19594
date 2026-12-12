@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.subsystems.sensors;
 
 import static com.pedropathing.ivy.commands.Commands.infinite;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.ColorRangeSensor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -21,7 +20,6 @@ import java.util.List;
  * - {@link OverCenterHood}: Dynamic linkage servo for small vs. large element hard stops.
  * - FIFO Queue: LinkedList pattern tracking up to 4 elements.
  */
-@Config
 public class DualSensorIntakeSubsystem {
 
     public static final int MAX_QUEUE_CAPACITY = 4;
@@ -72,15 +70,17 @@ public class DualSensorIntakeSubsystem {
 
         if (entryTriggered) {
             if (!entryWasTriggered) {
-                // Rising edge: A new ball entered the ramp
+                // Rising edge: A new ball entered the ramp!
+                BallType detected = entrySensor.getIdentifiedBall();
+                BallType toAdd = (detected != BallType.UNKNOWN) ? detected : BallType.YELLOW_BALL;
+
                 if (ballQueue.size() < MAX_QUEUE_CAPACITY) {
-                    BallType detected = entrySensor.getIdentifiedBall();
-                    BallType toAdd = (detected != BallType.UNKNOWN) ? detected : BallType.YELLOW_BALL;
                     ballQueue.addLast(toAdd);
                     if (ballQueue.size() == 1) {
                         hood.applyForBallType(toAdd);
                     }
                 }
+                entryWasTriggered = true;
             } else {
                 // Continuously refine classification while ball sits in entry zone
                 BallType detected = entrySensor.getIdentifiedBall();
@@ -91,11 +91,13 @@ public class DualSensorIntakeSubsystem {
                     }
                 }
             }
-        } else if (entryWasTriggered) {
-            // Falling edge: Ball passed entry sensor; reset accumulators
-            entrySensor.resetAccumulators();
+        } else {
+            if (entryWasTriggered) {
+                // Falling edge: Ball passed entry sensor; reset state for next ball!
+                entrySensor.resetAccumulators();
+                entryWasTriggered = false;
+            }
         }
-        entryWasTriggered = entryTriggered;
 
         // 2. Update Top Sensor (Digital Laser at Pre-Shooter)
         topLaserSensor.update();
@@ -106,11 +108,12 @@ public class DualSensorIntakeSubsystem {
             if (!ballQueue.isEmpty()) {
                 hood.applyForBallType(ballQueue.peekFirst());
             }
+            topWasTriggered = true;
         } else if (!topTriggered && topWasTriggered) {
             // Falling edge: Ball fed into flywheel chamber & launched!
             onBallLaunched();
+            topWasTriggered = false;
         }
-        topWasTriggered = topTriggered;
     }
 
     public BallType classify(float r, float g, float b) {
@@ -224,5 +227,19 @@ public class DualSensorIntakeSubsystem {
         entryWasTriggered = false;
         topWasTriggered = false;
         entrySensor.resetAccumulators();
+    }
+
+    /**
+     * Preloads the FIFO queue with yellow pollen elements (e.g. 4 pollen preloads for Autonomous)
+     * and sets the Over-Center Hood immediately to small ball locked position.
+     */
+    public void preloadPollen(int count) {
+        ballQueue.clear();
+        for (int i = 0; i < count; i++) {
+            ballQueue.add(BallType.YELLOW_BALL);
+        }
+        if (!ballQueue.isEmpty()) {
+            hood.applyForBallType(BallType.YELLOW_BALL);
+        }
     }
 }
