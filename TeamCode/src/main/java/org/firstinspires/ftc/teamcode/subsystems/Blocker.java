@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -16,7 +15,6 @@ import dev.nextftc.robot.Mechanism;
  * Blocker Subsystem.
  * Controls the Blocker mechanism servo to BLOCK or UNBLOCK.
  */
-@Config
 public class Blocker implements Mechanism {
 
     public enum State {
@@ -24,9 +22,8 @@ public class Blocker implements Mechanism {
         UNBLOCKED
     }
 
-    public static double  UNBLOCKED_POSITION= 0.25;
-    public static double BLOCKED_POSITION = 0.0
-            ;
+    public static double UNBLOCKED_POSITION = 0.0; // Open arm position to clear ramp for firing
+    public static double BLOCKED_POSITION = 0.85;   // Closed arm position to hold pollen
 
     // Aliases for compatibility
     public static double CLOSED_POSITION = BLOCKED_POSITION;
@@ -57,6 +54,11 @@ public class Blocker implements Mechanism {
                     } catch (Exception ignored) {}
                 }
             }
+        }
+        if (temp instanceof com.qualcomm.robotcore.hardware.ServoImplEx) {
+            try {
+                ((com.qualcomm.robotcore.hardware.ServoImplEx) temp).setPwmRange(new com.qualcomm.robotcore.hardware.PwmControl.PwmRange(500, 2500));
+            } catch (Exception ignored) {}
         }
         this.blockerServo = temp;
         block();

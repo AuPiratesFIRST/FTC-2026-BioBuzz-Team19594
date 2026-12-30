@@ -173,6 +173,15 @@ public class CompetitionTeleOp extends RobotOpMode {
         // Telemetry Readout with REV PS4 Gamepad Button Labels
         telemetry.addLine("=== REV PS4 GAMEPAD CONTROLS ===");
         telemetry.addData("Alliance Color", Alliance.color);
+
+        if (robot.drivetrain != null && robot.drivetrain.getPose() != null) {
+            telemetry.addData("Robot Heading", "%.1f°", Math.toDegrees(robot.drivetrain.getPose().heading()));
+        }
+
+        if (robot.turret != null) {
+            telemetry.addData("Turret Heading", "%.1f°", robot.turret.getAngleDegrees());
+        }
+
         telemetry.addData("Drive Orientation", robotCentric ? "ROBOT-CENTRIC (G1 Triangle/Y)" : "FIELD-CENTRIC (G1 Triangle/Y)");
         telemetry.addData("Hood Mode", pollenOnlyMode ? "POLLEN ONLY (G2 Triangle/Y -> Locked 0.00)" : "BOTH ELEMENTS (G2 Triangle/Y -> Retracted 0.57)");
         telemetry.addData("Blocker State", robot.blocker != null ? (robot.blocker.isBlocked() ? "BLOCKED" : "UNBLOCKED (Right Trigger)") : "N/A");

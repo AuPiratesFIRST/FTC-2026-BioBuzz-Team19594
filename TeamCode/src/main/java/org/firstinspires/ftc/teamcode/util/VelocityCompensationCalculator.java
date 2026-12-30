@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.util;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector;
@@ -12,11 +11,18 @@ import org.firstinspires.ftc.teamcode.Constants.RobotConfig;
 import org.firstinspires.ftc.teamcode.math.MathHelpers;
 import org.firstinspires.ftc.teamcode.subsystems.shooter.Hood;
 
+import java.util.Locale;
+
 import dev.nextftc.units.Units;
 import dev.nextftc.units.measuretypes.AngularVelocity;
 import smile.interpolation.LinearInterpolation;
 
-@Config
+/**
+ * Master Shoot-On-The-Move & Velocity Compensation Calculator.
+ *
+ * Computes exact distance-based flywheel speed, time-of-flight, and iterative lead
+ * compensation for high-precision shooting on the move.
+ */
 public class VelocityCompensationCalculator {
     private static final ShotParameters latestShot = new ShotParameters();
     public static double minFarZoneSpeed = 1690;
@@ -29,16 +35,7 @@ public class VelocityCompensationCalculator {
 
     public static boolean useAutoLimit = false;
 
-    /**
-     * Radial & tangential lead gains.
-     * Note on units: TOF is calculated as dist / (flywheelTicks *
-     * cos(launchAngle)),
-     * which has units of [inches / (ticks/s)]. Because flywheelTicks is not
-     * converted to in/s,
-     * these empirical gains absorb that dimensional conversion factor so that
-     * scaledVRad = vRad * tof * radialGain produces accurate physical displacement
-     * in inches.
-     */
+    /** Radial & tangential lead gains */
     public static double kRadIn = 4.5;
     public static double kRadOut = 4.8;
     public static double kTan = 5.5;
@@ -51,7 +48,7 @@ public class VelocityCompensationCalculator {
 
     public static double transitionYValue = 40;
 
-    // Anti-diagonal data points: positions where x + y ≈ 141.5
+    // Data points for distance interpolation
     public static Pose[] tablePositions = {
             new Pose(37.85, 101.5),
             new Pose(47.69, 93.36),
@@ -67,34 +64,14 @@ public class VelocityCompensationCalculator {
     };
 
     public static double[] flywheelSpeedValues = {
-            1274,
-            1336,
-            1438,
-            1459,
-            1536,
-            1576,
-            1658,
-            1708,
-            1761,
-            1793,
-            1941,
+            1274, 1336, 1438, 1459, 1536, 1576, 1658, 1708, 1761, 1793, 1941
     };
 
     public static double[] hoodServoValues = {
-            0,
-            0,
-            0.04,
-            0.07,
-            0.09,
-            0.15,
-            0.17,
-            0.27,
-            0.3,
-            0.38,
-            0.61
+            0, 0, 0.04, 0.07, 0.09, 0.15, 0.17, 0.27, 0.3, 0.38, 0.61
     };
 
-    public static double speedBoostTicks = 150.0; // Global speed boost added to all distance points (~320 RPM boost)
+    public static double speedBoostTicks = 150.0; // Global speed boost (~320 RPM boost)
 
     public static double[] distances;
     public static double[] adjustedFlywheelSpeedValues;
@@ -121,15 +98,12 @@ public class VelocityCompensationCalculator {
             rawDistances[i] = distance(
                     new Pose(tablePositions[i].x() - SHOOTER_OFFSET_X, tablePositions[i].y()),
                     HivePoses.BLUE_HIVE_POSE_LOWER);
-            rawSpeeds[i] = flywheelSpeedValues[i] + speedBoostTicks; // boosted flywheel speed
+            rawSpeeds[i] = flywheelSpeedValues[i] + speedBoostTicks;
             rawHoods[i] = hoodServoValues[i];
         }
 
-        // Sort data points strictly by distance in ascending order for correct linear
-        // interpolation
         Integer[] indices = new Integer[n];
-        for (int i = 0; i < n; i++)
-            indices[i] = i;
+        for (int i = 0; i < n; i++) indices[i] = i;
         java.util.Arrays.sort(indices, java.util.Comparator.comparingDouble(i -> rawDistances[i]));
 
         distances = new double[n];
@@ -161,22 +135,76 @@ public class VelocityCompensationCalculator {
         public double hoodAngle; // radians
         public double turretAngle; // radians (robot frame)
         public double flywheelTicks; // motor ticks/s
+        public double airTimeSeconds; // time of flight
 
-        public ShotParameters(double hoodAngle, double turretAngle, double flywheelTicks) {
+        public ShotParameters(double hoodAngle, double turretAngle, double flywheelTicks, double airTimeSeconds) {
             this.hoodAngle = hoodAngle;
             this.turretAngle = turretAngle;
             this.flywheelTicks = flywheelTicks;
+            this.airTimeSeconds = airTimeSeconds;
         }
 
         public ShotParameters() {
-            this(0, 0, 0);
+            this(0, 0, 0, 0);
         }
 
-        public void set(double hoodAngle, double turretAngle, double flywheelTicks) {
+        public void set(double hoodAngle, double turretAngle, double flywheelTicks, double airTimeSeconds) {
             this.hoodAngle = hoodAngle;
             this.turretAngle = turretAngle;
             this.flywheelTicks = flywheelTicks;
+            this.airTimeSeconds = airTimeSeconds;
         }
+    }
+
+    public static class TrajectoryPrediction {
+        public double launchX, launchY, launchZ;
+        public double impactX, impactY, impactZ;
+        public double flightTimeSeconds;
+        public double missDistanceInches;
+        public boolean willHitGoal;
+
+        public String getTelemetryString() {
+            return String.format(Locale.US,
+                    "TOF: %.2fs | Impact: (%.1f, %.1f) | Hit Goal: %s (Miss: %.1f\")",
+                    flightTimeSeconds, impactX, impactY, willHitGoal ? "YES" : "NO", missDistanceInches);
+        }
+    }
+
+    public static TrajectoryPrediction predictTrajectory(Pose robotPose, Vector2D robotVel, double turretAngleRad, double flywheelTicks) {
+        TrajectoryPrediction pred = new TrajectoryPrediction();
+
+        double cosH = Math.cos(robotPose.heading());
+        double sinH = Math.sin(robotPose.heading());
+
+        pred.launchX = robotPose.x() + SHOOTER_OFFSET_X * cosH - SHOOTER_OFFSET_Y * sinH;
+        pred.launchY = robotPose.y() + SHOOTER_OFFSET_X * sinH + SHOOTER_OFFSET_Y * cosH;
+        pred.launchZ = 9.375; // Inches launch height above floor
+
+        Pose goal = HivePoses.getCurrentHivePose();
+        double dx = goal.x() - pred.launchX;
+        double dy = goal.y() - pred.launchY;
+        double dist = Math.hypot(dx, dy);
+
+        double tof = dist / Math.max(100.0, (flywheelTicks * Hood.COS_LAUNCH_ANGLE));
+        pred.flightTimeSeconds = tof;
+
+        double fieldAimAngle = robotPose.heading() + turretAngleRad;
+
+        // 72mm diameter wheel (2.83465") -> Circumference = Math.PI * 2.83465 = 8.90538 inches/rev
+        double exitVelInchesPerSec = (flywheelTicks / 28.0) * (Math.PI * 2.83464567);
+        double vHorizontal = exitVelInchesPerSec * Hood.COS_LAUNCH_ANGLE;
+
+        double vx = vHorizontal * Math.cos(fieldAimAngle) + robotVel.dot(Vector2D.polar(1.0, 0.0));
+        double vy = vHorizontal * Math.sin(fieldAimAngle) + robotVel.dot(Vector2D.polar(1.0, Math.PI / 2.0));
+
+        pred.impactX = pred.launchX + vx * tof;
+        pred.impactY = pred.launchY + vy * tof;
+        pred.impactZ = 59.55; // Goal height
+
+        pred.missDistanceInches = Math.hypot(goal.x() - pred.impactX, goal.y() - pred.impactY);
+        pred.willHitGoal = pred.missDistanceInches <= 8.0; // Within 8" funnel radius
+
+        return pred;
     }
 
     public static ShotParameters calculate(Pose robotPose, Vector2D robotVel, double angularVel, Pose goalPose) {
@@ -185,14 +213,12 @@ public class VelocityCompensationCalculator {
 
     public static ShotParameters calculate(Pose robotPose, Vector2D robotVel, double angularVel, Pose goalPose,
             ShotParameters output) {
-        // shooter offset
         double cosH = Math.cos(robotPose.heading());
         double sinH = Math.sin(robotPose.heading());
 
         double shooterX = robotPose.x() + SHOOTER_OFFSET_X * cosH - SHOOTER_OFFSET_Y * sinH;
         double shooterY = robotPose.y() + SHOOTER_OFFSET_X * sinH + SHOOTER_OFFSET_Y * cosH;
 
-        // distance to goal with offset
         double dx = goalPose.x() - shooterX;
         double dy = goalPose.y() - shooterY;
         double dist = Math.sqrt(dx * dx + dy * dy);
@@ -201,7 +227,6 @@ public class VelocityCompensationCalculator {
         Vector2D shootingVector = Vector2D.polar(1, angleToGoal);
         Vector2D tangentVector = Vector2D.polar(1, angleToGoal + Math.PI / 2);
 
-        // velocity decomposition (constant across iterations)
         double vRad = robotVel.dot(shootingVector);
         double vTan = robotVel.dot(tangentVector);
         double radialGain = vRad >= 0 ? kRadIn : kRadOut;
@@ -211,20 +236,17 @@ public class VelocityCompensationCalculator {
             tangentialGain = kAutoTan;
         }
 
-        // Clamp distance before interpolation to prevent extrapolation past sampled
-        // bounds
         double clampedDist = Range.clip(dist, minDistance, maxDistance);
-
         double upperSpeedLimit = (RobotConfig.lastOpModeWasAuto && useAutoLimit) ? maxAutoSpeed : maxSpeedBound;
 
-        // initial TOF estimate (clipped consistently with the refinement loop)
+        // Flywheel speed calculation
         double flywheelTicks = speedInterpolation.interpolate(clampedDist);
         flywheelTicks = Range.clip(flywheelTicks, minSpeedBound, upperSpeedLimit);
 
         double hoodAngle = Hood.CONSTANT_HOOD_ANGLE;
         double tof = clampedDist / (flywheelTicks * Hood.COS_LAUNCH_ANGLE);
 
-        // Allocation-free iterative refinement loop
+        // Allocation-free iterative lead refinement
         for (int i = 0; i < NUM_ITERATIONS; i++) {
             double scaledVRad = vRad * tof * radialGain;
             double scaledVTan = vTan * tof * tangentialGain;
@@ -256,16 +278,10 @@ public class VelocityCompensationCalculator {
         double turretAngle = MathHelpers.wrapAngleRadians(
                 Math.atan2(dy, dx) - robotPose.heading() - angularVelScaling * angularVel);
 
-        output.set(hoodAngle, turretAngle, flywheelTicks);
+        output.set(hoodAngle, turretAngle, flywheelTicks, tof);
         return output;
     }
 
-    /**
-     * Converts the hood angle to a launch elevation angle relative to horizontal.
-     * Since hood angle is measured from horizontal, cos(hoodAngle) = cos(-15°) ≈
-     * +0.966,
-     * so returning hoodAngle directly ensures TOF is positive.
-     */
     public static double hoodAngleToLaunchAngle(double hoodAngle) {
         return hoodAngle;
     }
@@ -296,6 +312,10 @@ public class VelocityCompensationCalculator {
 
     public static double getFlywheelTicks() {
         return latestShot.flywheelTicks;
+    }
+
+    public static double getAirTimeSeconds() {
+        return latestShot.airTimeSeconds;
     }
 
     public static AngularVelocity getFlywheelRotationsPerSecond() {

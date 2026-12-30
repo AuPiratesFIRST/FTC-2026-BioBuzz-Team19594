@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
@@ -17,7 +16,6 @@ import dev.nextftc.robot.Mechanism;
  * Dual-Servo Corbicula Subsystem using NextServo for accurate PWM range & position caching.
  * Synchronizes corbicula1 and corbicula2 servos to rotate simultaneously.
  */
-@Config
 public class Corbicula implements Mechanism {
 
     public enum State {
@@ -26,7 +24,7 @@ public class Corbicula implements Mechanism {
     }
 
     public static double UP_POSITION = 0.6;
-    public static double DOWN_POSITION = 0;
+    public static double DOWN_POSITION = 0.15;
 
     public static double PWM_LOWER_US = 500.0;
     public static double PWM_UPPER_US = 2500.0;

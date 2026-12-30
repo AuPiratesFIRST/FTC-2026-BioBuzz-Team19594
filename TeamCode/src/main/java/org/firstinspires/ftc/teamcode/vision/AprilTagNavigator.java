@@ -174,6 +174,7 @@ public class AprilTagNavigator {
     }
 
     public AprilTagDetection getBestDetectionForTag(int tagId) {
+        if (aprilTag == null || aprilTag.getDetections() == null) return null;
         return aprilTag.getDetections().stream()
                 .filter(tag -> tag.ftcPose != null && tag.ftcPose.range <= MAX_DETECTION_DISTANCE)
                 .filter(tag -> (tagId == -1) ? isHiveTag(tag) : (getTagId(tag) == tagId))

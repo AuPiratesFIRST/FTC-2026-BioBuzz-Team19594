@@ -248,15 +248,17 @@ public class FlywheelSysIdTuner extends OpMode {
             double[] fitTicks = linearRegression(rawTicksVelocities, powers);
             double kS = fitTicks[0];
             double kV_ticks = fitTicks[1];
+            double kV_rps = ENCODER_PPR * kV_ticks;
             double rSquared = fitTicks[2];
 
             table.log("Status", "Complete");
             table.log("Final kS", kS);
-            table.log("Final kV", kV_ticks);
+            table.log("Final kV (Ticks/s)", kV_ticks);
+            table.log("Final kV (RPS)", kV_rps);
             table.log("Final R^2", rSquared);
 
             telemetry.addLine("=== COPY DIRECTLY INTO Flywheel.java ===");
-            telemetry.addData("Copy/Paste Line", "public static double kV = %.6f, kS = %.4f;", kV_ticks, kS);
+            telemetry.addData("Copy/Paste Line", "public static double kV = %.8f, kS = %.6f, kP = 0.005;", kV_rps, kS);
             telemetry.addData("Fit Quality (R^2)", "%.4f", rSquared);
         } else {
             table.log("Status", "Insufficient Data");

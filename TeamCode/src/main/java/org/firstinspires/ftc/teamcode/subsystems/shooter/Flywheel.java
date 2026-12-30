@@ -5,7 +5,6 @@ import static dev.nextftc.units.Units.RadiansPerSecond;
 import static dev.nextftc.units.Units.Rotations;
 import static dev.nextftc.units.Units.RotationsPerSecond;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.ivy.Command;
 
 import org.firstinspires.ftc.teamcode.robot.Robot;
@@ -16,7 +15,6 @@ import dev.nextftc.robot.Mechanism;
 import dev.nextftc.units.measuretypes.AngularVelocity;
 import dev.nextftc.units.measuretypes.Current;
 
-@Config
 public class Flywheel implements Mechanism {
     public enum Mode {
         OFF,
@@ -28,8 +26,9 @@ public class Flywheel implements Mechanism {
 
     private NextMotor shooterMotorL = new NextMotor("flywheel");
 
-    // Precision calibrated for 3874 RPM (64.57 RPS) zero-error feedforward: kV = 0.007639, kS = 0.0820, kP = 0.015
-    public static double kV = 0.007639, kS = 0.0820, kP = 0.015;
+    // Latest SysId Tuner Driver Station results (R^2 = 0.9993 fit, max 5400 RPM / 90.0 RPS at 12.9V):
+    // kV_RPS = 28 * 0.000358069 = 0.01002594, kS = 0.08591884, kP = 0.00500
+    public static double kV = 0.01002594, kS = 0.08591884, kP = 0.00500;
 
     // Threshold in RPM to avoid constant micro-adjustments/jitter while driving
     public static double rpmDeadband = 50.0; // Changes smaller than 50 RPM will keep previous target
@@ -112,7 +111,8 @@ public class Flywheel implements Mechanism {
         setMode(Mode.VELOCITY);
     }
 
-    public static double READY_THRESHOLD_RPM = 200.0; // Ready tolerance threshold in RPM (~3.33 RPS)
+    // Velocity tolerance threshold in RPS (unblocks blocker when actual speed is within ±3.0 RPS / 180 RPM)
+    public static double READY_THRESHOLD_RPS = 5.0; // Configurable tolerance: 2.0 to 5.0 RPS
 
     public boolean isReady() {
         if (mode == Mode.OFF) return false;
@@ -120,8 +120,7 @@ public class Flywheel implements Mechanism {
         if (current == null || target == null) return false;
         double currentRps = current.into(RotationsPerSecond);
         double targetRps = target.into(RotationsPerSecond);
-        double readyThresholdRps = READY_THRESHOLD_RPM / 60;
-        return targetRps > 0 && Math.abs(currentRps - targetRps) <= readyThresholdRps;
+        return Math.abs(currentRps - targetRps) <= READY_THRESHOLD_RPS;
     }
 
     public boolean getActivated() {

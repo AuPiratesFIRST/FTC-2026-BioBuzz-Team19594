@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.subsystems.turret;
 
 import static com.pedropathing.ivy.commands.Commands.instant;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.controllers.Controller;
 import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.util.Range;
@@ -18,7 +17,6 @@ import dev.nextftc.units.Units;
 /**
  * Motor-Driven Turret Subsystem (537.7 PPR Motor with PID position control).
  */
-@Config
 public final class Turret implements Mechanism {
 
     public enum Mode {
@@ -36,7 +34,7 @@ public final class Turret implements Mechanism {
     public static double maxPower = 1.0; // Max power limit (1.0 = 100% full power)
     public static double incrementDegrees = 2.5;
 
-    public static double MIN_TURRET_ANGLE_DEG = -157.0;
+    public static double MIN_TURRET_ANGLE_DEG = -179.0;
     public static double MAX_TURRET_ANGLE_DEG = 270;
 
     public static final double COUNTS_PER_REV = 537.7; // 537.7 PPR Output Shaft (goBILDA 5202/5203 19.2:1)
@@ -46,13 +44,22 @@ public final class Turret implements Mechanism {
             .plus(Controller.integral(() -> kI, () -> iZone, () -> 1.0, () -> Double.POSITIVE_INFINITY));
     public final NextMotor motor;
 
-    private Mode mode = Mode.AUTO_AIM;
+    private Mode mode = Mode.DISABLED; // Default to DISABLED so turret stays stationary during init!
     private double targetDegrees = 0;
     public static double turretOffsetRad = 0;
+    private static double transferAngleDegrees = 0;
     private double manualPower = 0;
 
     public Turret() {
         this("turret");
+    }
+
+    public static void setTransferAngle(double angleDeg) {
+        transferAngleDegrees = angleDeg;
+    }
+
+    public void usePreviousStartingAngle() {
+        setAngleDegrees(transferAngleDegrees);
     }
 
     public Turret(Robot robot) {
@@ -214,6 +221,7 @@ public final class Turret implements Mechanism {
     @Override
     public void periodic() {
         if (motor == null) return;
+        transferAngleDegrees = getAngleDegrees();
 
         switch (mode) {
             case AUTO_AIM:

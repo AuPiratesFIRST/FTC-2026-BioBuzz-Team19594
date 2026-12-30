@@ -20,7 +20,7 @@ public class IntakeShaft {
     }
 
     public Command on() {
-        return setPower(0.5);
+        return setPower(1);
     }
 
     public Command off() {

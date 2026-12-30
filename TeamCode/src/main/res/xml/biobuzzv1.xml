@@ -8,7 +8,7 @@
             <goBILDA5202SeriesMotor name="upperIntake" port="2"/>
             <goBILDA5202SeriesMotor name="turret" port="3"/>
             <DigitalDevice name="topLaserSensor" port="0"/>
-            <RevColorSensorv3 name="entrySensor" port="3"/>
+            <RevColorSensorV3 name="entrySensor" port="0" bus="3"/>
             <Servo name="corbicula1" port="5"/>
             <Servo name="hoodServo" port="0"/>
             <OctoQuadFTC name="OctoQuad" port="0" bus="1"/>

@@ -118,8 +118,18 @@ public class BioBuzzTeleOp extends RobotOpMode {
         // 6. Synchronized Burst Fire (Gamepad 2 Right Trigger / X or Gamepad 1 fallback)
         boolean fireRequested = (gamepad2.right_trigger > 0.3 || gamepad2.x || gamepad1.right_trigger > 0.3 || gamepad1.x);
 
-        if (fireRequested && robot.scoring != null) {
-            schedule(robot.scoring.fireBurstCommand());
+        if (fireRequested) {
+            if (robot.flywheel != null) robot.flywheel.activate();
+            if (robot.blocker != null) robot.blocker.unblock();
+            if (robot.intake != null) {
+                if (robot.intake.lower.motor != null) robot.intake.lower.motor.setPower(1.0);
+                if (robot.intake.upper.motor != null) robot.intake.upper.motor.setPower(1.0);
+            }
+            if (robot.scoring != null) {
+                schedule(robot.scoring.fireBurstCommand());
+            }
+        } else if (robot.blocker != null) {
+            robot.blocker.block();
         }
 
         // 7. Corbicula Flower Mechanism (Gamepad 2 D-Pad / Triggers)
@@ -131,17 +141,19 @@ public class BioBuzzTeleOp extends RobotOpMode {
             }
         }
 
-        // 8. Blocker Servo Unblock
-        if (fireRequested && robot.blocker != null) {
-            robot.blocker.unblock();
-        } else if (robot.blocker != null) {
-            if (robot.scoring == null || !robot.scoring.readyToFire()) {
-                robot.blocker.block();
-            }
-        }
-
         // Diagnostics
         telemetry.addData("Alliance Color", Alliance.color);
+
+        if (robot.drivetrain != null && robot.drivetrain.getPose() != null) {
+            double robotHeadingDeg = Math.toDegrees(robot.drivetrain.getPose().heading());
+            telemetry.addData("Robot Heading", "%.1f°", robotHeadingDeg);
+        }
+
+        if (robot.turret != null) {
+            telemetry.addData("Turret Heading", "%.1f° (Target: %.1f°)",
+                    robot.turret.getAngleDegrees(), robot.turret.getTargetDegrees());
+        }
+
         telemetry.addData("Drive Orientation", robotCentric ? "ROBOT-CENTRIC (G1 Y to switch)" : "FIELD-CENTRIC (G1 Y to switch)");
         telemetry.addData("Pollen-Only Mode", pollenOnlyMode ? "ACTIVE (Locked Over-Center)" : "OFF (Auto-Classify)");
         telemetry.addData("Blocker State", robot.blocker != null ? (robot.blocker.isBlocked() ? "BLOCKED" : "UNBLOCKED") : "N/A");
